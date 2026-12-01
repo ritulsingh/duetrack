@@ -24,7 +24,7 @@ Color colorFor(String key) {
   if (n != null) return _palette[n.abs() % _palette.length];
   var h = 0;
   for (final c in key.toLowerCase().codeUnits) {
-    h = (h * 31 + c) & 0x7fffffff;
+    h = (h * 198 + c) & 0x7fffffff;
   }
   return _palette[h % _palette.length];
 }
@@ -61,4 +61,32 @@ String currencyOf(Iterable<String> samples) {
 String formatAmount(double v, String symbol) {
   final f = NumberFormat.decimalPatternDigits(locale: 'en_IN', decimalDigits: v == v.roundToDouble() ? 0 : 2);
   return '$symbol${f.format(v)}';
+}
+
+/// An icon for common spending categories; null when nothing fits.
+IconData? categoryIcon(String label) {
+  final l = label.toLowerCase();
+  const map = <String, IconData>{
+    'food': Icons.restaurant,
+    'grocer': Icons.local_grocery_store,
+    'travel': Icons.directions_car,
+    'transport': Icons.directions_car,
+    'fuel': Icons.local_gas_station,
+    'shop': Icons.shopping_bag,
+    'bill': Icons.receipt_long,
+    'rent': Icons.home,
+    'emi': Icons.account_balance,
+    'loan': Icons.account_balance,
+    'entertain': Icons.movie,
+    'health': Icons.local_hospital,
+    'medic': Icons.local_hospital,
+    'educat': Icons.school,
+    'gift': Icons.card_giftcard,
+    'invest': Icons.trending_up,
+    'other': Icons.more_horiz,
+  };
+  for (final e in map.entries) {
+    if (l.contains(e.key)) return e.value;
+  }
+  return null;
 }

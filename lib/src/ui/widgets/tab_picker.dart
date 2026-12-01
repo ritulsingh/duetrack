@@ -16,6 +16,7 @@ Future<TabPickResult?> pickTabs(
 }) {
   return showModalBottomSheet<TabPickResult>(
     context: context,
+    useRootNavigator: true, // above the floating tab bar
     isScrollControlled: true,
     useSafeArea: true,
     showDragHandle: true,

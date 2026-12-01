@@ -8,6 +8,7 @@ import '../../sheets/sheet_table.dart';
 import '../../sheets/sheets_api.dart';
 import '../../sheets/sheets_store.dart';
 import '../widgets/common.dart';
+import '../widgets/motion.dart';
 import '../widgets/sheet_style.dart';
 
 /// Add a row or edit one. Built from the tab's header row, so it works for
@@ -23,7 +24,7 @@ class SheetRowScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final table = ref.watch(sheetTableProvider((id: id, tab: tab, gid: gid)));
     return table.when(
-      loading: () => const Scaffold(body: Center(child: CircularProgressIndicator())),
+      loading: () => const Scaffold(body: SkeletonList(rows: 5, header: false)),
       error: (e, _) => Scaffold(
         appBar: AppBar(),
         body: EmptyState(icon: Icons.error_outline, title: '$e'),

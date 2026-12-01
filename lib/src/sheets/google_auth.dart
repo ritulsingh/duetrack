@@ -48,6 +48,9 @@ final googleAuthProvider = NotifierProvider<GoogleAuth, GoogleAuthState>(GoogleA
 /// because there it falls back to showing the account picker.
 class GoogleAuth extends Notifier<GoogleAuthState> {
   static const _key = 'duetrack.google.v1';
+
+  /// Where the signed-in profile is saved; present means signed in.
+  static const storageKey = _key;
   static Future<void>? _init;
 
   /// The live account object, when this session has one (after signing in,

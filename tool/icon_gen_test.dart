@@ -117,6 +117,12 @@ void main() {
       final g = s.width * .56;
       _glyph(c, Rect.fromCenter(center: center.translate(0, s.height * .01), width: g, height: g));
     });
+    // Native splash logo: white calendar on transparent, centred inside the
+    // area Android 12 keeps visible (inner ~60%).
+    await _save('$dir/splash_logo.png', 768, (c, s) {
+      final g = s.width * .42;
+      _glyph(c, Rect.fromCenter(center: Offset(s.width / 2, s.height / 2), width: g, height: g));
+    });
     expect(math.pi > 3, isTrue);
   });
 }

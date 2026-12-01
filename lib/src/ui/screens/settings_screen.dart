@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/models.dart';
 import '../../data/store.dart';
 import '../theme.dart';
+import '../../sheets/spend_log.dart';
+import '../widgets/app_lock.dart';
 import '../widgets/cloud_card.dart';
 import '../widgets/common.dart';
 import '../widgets/loan_import_tile.dart';
@@ -19,9 +21,26 @@ class SettingsScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Settings')),
       body: LedgerView(builder: (context, ledger) {
-        return ListView(padding: const EdgeInsets.fromLTRB(16, 0, 16, 32), children: [
+        return ListView(padding: const EdgeInsets.fromLTRB(16, 0, 16, 170), children: [
           const SectionHeader('Account & backup'),
           const CloudCard(),
+          const SectionHeader('Security'),
+          Card(
+            child: SwitchListTile(
+              secondary: const Icon(Icons.fingerprint),
+              title: const Text('App lock'),
+              subtitle: const Text('Fingerprint, Face ID or phone PIN to open DueTrack'),
+              value: ref.watch(appLockProvider),
+              onChanged: (v) async {
+                final msg = await ref.read(appLockProvider.notifier).set(v);
+                if (msg != null && context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+                }
+              },
+            ),
+          ),
+          const SizedBox(height: 8),
+          const Card(child: _EmiLogSwitch()),
           const SectionHeader('Reminders'),
           const ReminderSettings(),
           const SectionHeader('Money'),
@@ -159,3 +178,33 @@ class _CategoriesPage extends ConsumerWidget {
   }
 }
 
+class _EmiLogSwitch extends StatefulWidget {
+  const _EmiLogSwitch();
+
+  @override
+  State<_EmiLogSwitch> createState() => _EmiLogSwitchState();
+}
+
+class _EmiLogSwitchState extends State<_EmiLogSwitch> {
+  bool _on = true;
+
+  @override
+  void initState() {
+    super.initState();
+    EmiLogPref.get().then((v) {
+      if (mounted) setState(() => _on = v);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => SwitchListTile(
+        secondary: const Icon(Icons.playlist_add_check),
+        title: const Text('Add paid EMIs to my sheet'),
+        subtitle: const Text('Logs them in your spending log, category EMI'),
+        value: _on,
+        onChanged: (v) {
+          setState(() => _on = v);
+          EmiLogPref.set(v);
+        },
+      );
+}

@@ -58,6 +58,7 @@ class DateField extends StatelessWidget {
 
 Future<void> _sheet(BuildContext context, Widget child) => showModalBottomSheet(
       context: context,
+      useRootNavigator: true, // above the floating tab bar
       isScrollControlled: true,
       showDragHandle: true,
       useSafeArea: true,

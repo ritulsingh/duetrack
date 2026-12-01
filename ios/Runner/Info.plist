@@ -77,5 +77,7 @@
 		</array>
 		<key>UIStatusBarHidden</key>
 		<false/>
-	</dict>
+		<key>NSFaceIDUsageDescription</key>
+	<string>Unlock DueTrack with Face ID.</string>
+</dict>
 </plist>

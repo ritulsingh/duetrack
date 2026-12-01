@@ -163,7 +163,7 @@ final reminderSyncProvider = FutureProvider<int>((ref) async {
   return svc.schedule(
     plan,
     dailyMinutes: prefs.daily ? prefs.dailyMinutes : null,
-    dailyRoute: sheet == null ? '/sheets' : '/sheet/${sheet.id}',
+    dailyRoute: sheet == null ? '/sheets' : '/quick-add',
     dailySheet: sheet?.title,
   );
 });

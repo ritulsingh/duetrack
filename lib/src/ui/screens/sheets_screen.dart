@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../sheets/google_auth.dart';
 import '../../sheets/sheets_store.dart';
 import '../widgets/common.dart';
+import '../widgets/motion.dart';
 import '../widgets/tab_picker.dart';
 import 'sheets.dart';
 
@@ -14,18 +15,19 @@ class SheetsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final sheets = ref.watch(connectedSheetsProvider);
-    final c = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: AppBar(title: const Text('Sheets')),
+
+      floatingActionButtonLocation: const AboveBarFab(),
       floatingActionButton: FloatingActionButton.extended(
         heroTag: null,
         onPressed: () => _connect(context, ref),
         icon: const Icon(Icons.add_link),
         label: const Text('Connect sheet'),
       ),
-      body: ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 100), children: [
+      body: ListView(padding: const EdgeInsets.fromLTRB(16, 0, 16, 170), children: [
         const _AccountCard(),
-        const SectionHeader('Your sheets'),
+        const SizedBox(height: 8),
         ...sheets.when(
           loading: () => [const Center(child: CircularProgressIndicator())],
           error: (e, _) => [Text('$e')],
@@ -34,41 +36,10 @@ class SheetsScreen extends ConsumerWidget {
                   const EmptyState(
                     icon: Icons.table_chart_outlined,
                     title: 'No sheets connected',
-                    message: 'Paste a Google Sheets link to view its tabs and add or edit rows from your phone.',
+                    message: 'Tap "Connect sheet" and paste a Google Sheets link to add and edit rows from your phone.',
                   ),
                 ]
-              : [
-                  for (final s in list)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 10),
-                      child: Card(
-                        child: ListTile(
-                          contentPadding: const EdgeInsets.fromLTRB(16, 6, 8, 6),
-                          leading: CircleAvatar(
-                            backgroundColor: Colors.green.shade100,
-                            child: Icon(Icons.grid_on_rounded, color: Colors.green.shade800),
-                          ),
-                          title: Text(s.title, style: const TextStyle(fontWeight: FontWeight.w600)),
-                          subtitle: Text(
-                            s.tabs == null ? 'All tabs' : '${s.tabs!.length} tab${s.tabs!.length == 1 ? '' : 's'} shown',
-                            style: TextStyle(color: c.onSurfaceVariant),
-                          ),
-                          onTap: () => context.push('/sheet/${s.id}'),
-                          trailing: IconButton(
-                            tooltip: 'Disconnect',
-                            icon: const Icon(Icons.link_off),
-                            onPressed: () async {
-                              final ok = await confirm(context,
-                                  title: 'Disconnect ${s.title}?',
-                                  message: 'The sheet itself is not changed. You can connect it again any time.',
-                                  action: 'Disconnect');
-                              if (ok) await ref.read(connectedSheetsProvider.notifier).remove(s.id);
-                            },
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
+              : [for (final (i, s) in list.indexed) FadeSlideIn(index: i, child: Pressable(child: _SheetCard(sheet: s)))],
         ),
       ]),
     );
@@ -117,6 +88,8 @@ class SheetsScreen extends ConsumerWidget {
   }
 }
 
+/// One line: who is signed in, with sign out in a menu. Signed out, it
+/// explains why signing in helps and offers the button.
 class _AccountCard extends ConsumerWidget {
   const _AccountCard();
 
@@ -125,46 +98,116 @@ class _AccountCard extends ConsumerWidget {
     final auth = ref.watch(googleAuthProvider);
     final c = Theme.of(context).colorScheme;
     final a = auth.profile;
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            CircleAvatar(
-              backgroundColor: c.primaryContainer,
-              backgroundImage: a?.photoUrl != null ? NetworkImage(a!.photoUrl!) : null,
-              child: a?.photoUrl == null ? Icon(Icons.person_outline, color: c.onPrimaryContainer) : null,
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(a?.name ?? (a != null ? a.email : 'Not signed in'), style: const TextStyle(fontWeight: FontWeight.w700)),
-                Text(
-                  a != null ? 'Read and edit sheets you have access to' : 'Link-shared sheets open read-only',
-                  style: TextStyle(color: c.onSurfaceVariant, fontSize: 13),
-                ),
-              ]),
-            ),
-          ]),
-          const SizedBox(height: 12),
-          if (!auth.configured)
-            Text(
-              'Google sign-in is not set up in this build yet (see GOOGLE_SHEETS_SETUP.md).',
-              style: TextStyle(color: c.onSurfaceVariant, fontSize: 13),
-            )
-          else if (a == null)
+    if (!auth.configured) return const SizedBox.shrink();
+    if (a == null) {
+      return Card(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            const Text('Sign in to add and edit rows', style: TextStyle(fontWeight: FontWeight.w700)),
+            const SizedBox(height: 4),
+            Text('Without signing in, sheets shared by link open view-only.', style: TextStyle(color: c.onSurfaceVariant, fontSize: 13)),
+            const SizedBox(height: 12),
             FilledButton.icon(
               onPressed: () => ref.read(googleAuthProvider.notifier).signIn(),
               icon: const Icon(Icons.login),
               label: const Text('Sign in with Google'),
-            )
-          else
-            OutlinedButton(onPressed: () => ref.read(googleAuthProvider.notifier).signOut(), child: const Text('Sign out')),
-          if (auth.error != null) ...[
-            const SizedBox(height: 8),
-            Text(auth.error!, style: TextStyle(color: c.error, fontSize: 13)),
-          ],
-        ]),
+            ),
+            if (auth.error != null) ...[
+              const SizedBox(height: 8),
+              Text(auth.error!, style: TextStyle(color: c.error, fontSize: 13)),
+            ],
+          ]),
+        ),
+      );
+    }
+    return Row(children: [
+      CircleAvatar(
+        radius: 14,
+        backgroundColor: c.primaryContainer,
+        backgroundImage: a.photoUrl != null ? NetworkImage(a.photoUrl!) : null,
+        child: a.photoUrl == null ? Icon(Icons.person_outline, size: 16, color: c.onPrimaryContainer) : null,
+      ),
+      const SizedBox(width: 8),
+      Expanded(
+        child: Text('Signed in as ${a.email}',
+            maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: c.onSurfaceVariant, fontSize: 13)),
+      ),
+      PopupMenuButton<String>(
+        icon: Icon(Icons.more_horiz, color: c.onSurfaceVariant),
+        onSelected: (_) async {
+          if (await confirm(context,
+              title: 'Sign out?',
+              message: 'Sheets will open view-only and cloud backup stops until you sign in again. Your data stays on this phone.',
+              action: 'Sign out')) {
+            await ref.read(googleAuthProvider.notifier).signOut();
+          }
+        },
+        itemBuilder: (_) => const [PopupMenuItem(value: 'out', child: Text('Sign out'))],
+      ),
+    ]);
+  }
+}
+
+/// A connected sheet with one-tap shortcuts into each of its tabs.
+class _SheetCard extends ConsumerWidget {
+  final ConnectedSheet sheet;
+  const _SheetCard({required this.sheet});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = Theme.of(context).colorScheme;
+    final info = ref.watch(spreadsheetInfoProvider(sheet.id)).value;
+    final tabs = info == null ? null : sheet.visibleTabs(info.tabs);
+    return Card(
+      margin: const EdgeInsets.only(bottom: 10),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(20),
+        onTap: () => context.push('/sheet/${sheet.id}'),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 4, 14),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(color: Colors.green.withValues(alpha: .18), borderRadius: BorderRadius.circular(12)),
+                child: Icon(Icons.grid_on_rounded, color: Colors.green.shade600, size: 22),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(sheet.title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16), maxLines: 1, overflow: TextOverflow.ellipsis),
+                  Text('Google Sheets', style: TextStyle(color: c.onSurfaceVariant, fontSize: 12)),
+                ]),
+              ),
+              PopupMenuButton<String>(
+                icon: Icon(Icons.more_vert, color: c.onSurfaceVariant),
+                onSelected: (v) async {
+                  if (v == 'remove' &&
+                      await confirm(context,
+                          title: 'Remove ${sheet.title} from DueTrack?',
+                          message: 'The sheet itself is not changed. You can connect it again any time.',
+                          action: 'Remove')) {
+                    await ref.read(connectedSheetsProvider.notifier).remove(sheet.id);
+                  }
+                },
+                itemBuilder: (_) => const [PopupMenuItem(value: 'remove', child: Text('Remove from app'))],
+              ),
+            ]),
+            if (tabs != null && tabs.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              Wrap(spacing: 8, runSpacing: 8, children: [
+                for (final t in tabs)
+                  ActionChip(
+                    avatar: Icon(Icons.tab_outlined, size: 16, color: c.primary),
+                    label: Text(t.title),
+                    onPressed: () => context.push(Uri(path: '/sheet/${sheet.id}', queryParameters: {'tab': '${t.gid}'}).toString()),
+                  ),
+              ]),
+            ],
+          ]),
+        ),
       ),
     );
   }

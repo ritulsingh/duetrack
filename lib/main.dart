@@ -2,12 +2,14 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:quick_actions/quick_actions.dart';
 
 import 'firebase_options.dart';
 import 'src/cloud/cloud_sync.dart';
 import 'src/notifications/notification_service.dart';
 import 'src/ui/router.dart';
 import 'src/ui/theme.dart';
+import 'src/ui/widgets/app_lock.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -26,10 +28,17 @@ Future<void> main() async {
   // Tapping a reminder opens the payment (or sheet) it is about.
   notifications.onOpen = (route) => router.push(route);
   runApp(const ProviderScope(child: DueTrackApp()));
-  final launch = notifications.launchRoute;
-  if (launch != null) {
-    WidgetsBinding.instance.addPostFrameCallback((_) => router.push(launch));
+  // Long-press the app icon → "Add expense".
+  try {
+    const actions = QuickActions();
+    await actions.initialize((type) {
+      if (type == 'add_expense') router.push('/quick-add');
+    });
+    await actions.setShortcutItems(const [ShortcutItem(type: 'add_expense', localizedTitle: 'Add expense')]);
+  } catch (e) {
+    debugPrint('App shortcuts unavailable: $e');
   }
+  // A reminder that launched the app is opened by the splash screen.
 }
 
 class DueTrackApp extends ConsumerWidget {
@@ -48,6 +57,7 @@ class DueTrackApp extends ConsumerWidget {
       darkTheme: buildTheme(Brightness.dark),
       themeMode: ref.watch(themeModeProvider),
       routerConfig: router,
+      builder: (context, child) => AppLockGate(child: child ?? const SizedBox()),
     );
   }
 }
