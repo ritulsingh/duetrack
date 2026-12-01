@@ -1,0 +1,97 @@
+import 'dart:convert';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'google_auth.dart';
+import 'sheet_table.dart';
+import 'sheets_api.dart';
+
+class ConnectedSheet {
+  final String id;
+  final String title;
+
+  /// Tabs (by gid) the user chose to see. Null means all tabs.
+  final List<int>? tabs;
+  const ConnectedSheet(this.id, this.title, {this.tabs});
+
+  /// The chosen tabs, in the spreadsheet's own order.
+  List<TabInfo> visibleTabs(List<TabInfo> all) {
+    final chosen = tabs;
+    if (chosen == null) return all;
+    final visible = all.where((t) => chosen.contains(t.gid)).toList();
+    return visible.isEmpty ? all : visible; // chosen tabs were deleted from the sheet
+  }
+
+  Map<String, dynamic> toJson() => {'id': id, 'title': title, 'tabs': tabs};
+  factory ConnectedSheet.fromJson(Map<String, dynamic> j) => ConnectedSheet(
+        j['id'] as String,
+        j['title'] as String,
+        tabs: (j['tabs'] as List?)?.map((e) => e as int).toList(),
+      );
+}
+
+/// Signed in → Sheets API (read + write). Otherwise → public read-only.
+final sheetSourceProvider = Provider<SheetSource>((ref) {
+  final auth = ref.watch(googleAuthProvider);
+  if (!auth.signedIn) return PublicSheetSource();
+  final notifier = ref.read(googleAuthProvider.notifier);
+  return ApiSheetSource(token: notifier.accessToken, onUnauthorized: notifier.clearToken);
+});
+
+final connectedSheetsProvider =
+    AsyncNotifierProvider<ConnectedSheets, List<ConnectedSheet>>(ConnectedSheets.new);
+
+/// Sheets the user has pasted into the app, saved on the device.
+class ConnectedSheets extends AsyncNotifier<List<ConnectedSheet>> {
+  static const _key = 'duetrack.sheets.v1';
+
+  @override
+  Future<List<ConnectedSheet>> build() async {
+    final raw = (await SharedPreferences.getInstance()).getString(_key);
+    if (raw == null) return const [];
+    return [for (final e in jsonDecode(raw) as List) ConnectedSheet.fromJson(Map<String, dynamic>.from(e as Map))];
+  }
+
+  Future<void> _save(List<ConnectedSheet> list) async {
+    state = AsyncData(list);
+    await (await SharedPreferences.getInstance()).setString(_key, jsonEncode(list.map((e) => e.toJson()).toList()));
+  }
+
+  ConnectedSheet? byId(String id) => state.value?.where((s) => s.id == id).firstOrNull;
+
+  /// Opens the link to check access and list its tabs. Nothing is saved yet.
+  Future<SpreadsheetInfo> inspect(String link) async {
+    final id = spreadsheetIdFrom(link);
+    if (id == null) throw const SheetsException('That does not look like a Google Sheets link.');
+    return ref.read(sheetSourceProvider).info(id);
+  }
+
+  /// Saves the sheet with the tabs to show (null = all), newest on top.
+  Future<ConnectedSheet> save(SpreadsheetInfo info, List<int>? tabs) async {
+    final sheet = ConnectedSheet(info.id, info.title, tabs: tabs);
+    final list = [...?state.value]..removeWhere((s) => s.id == info.id);
+    await _save([sheet, ...list]);
+    return sheet;
+  }
+
+  /// Changes which tabs are shown, keeping the sheet's place in the list.
+  Future<void> setTabs(String id, List<int>? tabs) => _save([
+        for (final s in [...?state.value]) s.id == id ? ConnectedSheet(s.id, s.title, tabs: tabs) : s,
+      ]);
+
+  Future<void> remove(String id) => _save([...?state.value]..removeWhere((s) => s.id == id));
+}
+
+final spreadsheetInfoProvider = FutureProvider.family<SpreadsheetInfo, String>(
+  (ref, id) => ref.watch(sheetSourceProvider).info(id),
+);
+
+typedef TabKey = ({String id, String tab, int gid});
+
+final sheetTableProvider = FutureProvider.family<SheetTable, TabKey>((ref, key) async {
+  final src = ref.watch(sheetSourceProvider);
+  final tab = TabInfo(key.tab, key.gid);
+  final results = await Future.wait([src.values(key.id, tab), src.formulas(key.id, tab)]);
+  return SheetTable.analyze(results[0], results[1]);
+});

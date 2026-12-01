@@ -1,0 +1,71 @@
+import 'dart:convert';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+/// What the user wants to be reminded about, and when.
+class ReminderPrefs {
+  /// Reminders for loan EMIs, card bills and short-term loans.
+  final bool dues;
+
+  /// How many days before the due date to send the early reminder.
+  /// 0 means only on the day.
+  final int daysBefore;
+
+  /// Time of day for due reminders (minutes after midnight).
+  final int dueMinutes;
+
+  /// A daily nudge to log spending in a connected sheet.
+  final bool daily;
+  final int dailyMinutes;
+
+  const ReminderPrefs({
+    this.dues = true,
+    this.daysBefore = 1,
+    this.dueMinutes = 9 * 60,
+    this.daily = false,
+    this.dailyMinutes = 21 * 60,
+  });
+
+  ReminderPrefs copyWith({bool? dues, int? daysBefore, int? dueMinutes, bool? daily, int? dailyMinutes}) => ReminderPrefs(
+        dues: dues ?? this.dues,
+        daysBefore: daysBefore ?? this.daysBefore,
+        dueMinutes: dueMinutes ?? this.dueMinutes,
+        daily: daily ?? this.daily,
+        dailyMinutes: dailyMinutes ?? this.dailyMinutes,
+      );
+
+  Map<String, dynamic> toJson() => {
+        'dues': dues,
+        'daysBefore': daysBefore,
+        'dueMinutes': dueMinutes,
+        'daily': daily,
+        'dailyMinutes': dailyMinutes,
+      };
+
+  factory ReminderPrefs.fromJson(Map<String, dynamic> j) => ReminderPrefs(
+        dues: j['dues'] as bool? ?? true,
+        daysBefore: j['daysBefore'] as int? ?? 1,
+        dueMinutes: j['dueMinutes'] as int? ?? 9 * 60,
+        daily: j['daily'] as bool? ?? false,
+        dailyMinutes: j['dailyMinutes'] as int? ?? 21 * 60,
+      );
+}
+
+final reminderPrefsProvider = AsyncNotifierProvider<ReminderPrefsNotifier, ReminderPrefs>(ReminderPrefsNotifier.new);
+
+class ReminderPrefsNotifier extends AsyncNotifier<ReminderPrefs> {
+  static const _key = 'duetrack.reminders.v1';
+
+  @override
+  Future<ReminderPrefs> build() async {
+    final raw = (await SharedPreferences.getInstance()).getString(_key);
+    return raw == null ? const ReminderPrefs() : ReminderPrefs.fromJson(jsonDecode(raw) as Map<String, dynamic>);
+  }
+
+  Future<void> change(ReminderPrefs Function(ReminderPrefs) edit) async {
+    final next = edit(state.value ?? const ReminderPrefs());
+    state = AsyncData(next);
+    await (await SharedPreferences.getInstance()).setString(_key, jsonEncode(next.toJson()));
+  }
+}
