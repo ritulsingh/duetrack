@@ -237,7 +237,14 @@ class SheetTable {
           ? ColumnKind.date
           : looksNumber
               ? ColumnKind.number
-              : (label.toLowerCase().contains('date') ? ColumnKind.date : ColumnKind.text);
+              : sample.isNotEmpty
+                  ? ColumnKind.text
+                  // A new, empty sheet: go by the header's name.
+                  : RegExp(r'date|day|when', caseSensitive: false).hasMatch(label)
+                      ? ColumnKind.date
+                      : RegExp(r'\b(amount|price|cost|spent|total|rs|inr)\b|₹', caseSensitive: false).hasMatch(label)
+                          ? ColumnKind.number
+                          : ColumnKind.text;
 
       final counts = <String, int>{};
       for (final v in vals) {

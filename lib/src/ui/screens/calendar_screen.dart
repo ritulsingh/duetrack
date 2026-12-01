@@ -71,7 +71,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                         children: [
                           Text(
                             DateFormat('MMMM yyyy').format(_month),
-                            style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+                            style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
                           ),
                           const SizedBox(height: 2),
                           Text(

@@ -279,7 +279,7 @@ class _AuroraGlowState extends State<AuroraGlow> with SingleTickerProviderStateM
                   Positioned(
                     right: -70 + 60 * (1 - t),
                     top: 10 + 50 * t,
-                    child: _blob(230, brandViolet.withValues(alpha: a)),
+                    child: _blob(230, brandAccent.withValues(alpha: a)),
                   ),
                   Positioned(
                     left: w * .35,

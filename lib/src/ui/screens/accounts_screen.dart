@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 
 import '../../data/models.dart';
+import '../../data/prepay.dart';
 import '../../data/store.dart';
 import '../theme.dart';
 import '../widgets/charts.dart';
@@ -26,15 +28,13 @@ class _AccountsScreenState extends State<AccountsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final c = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(title: const Text('Loans & cards')),
-      floatingActionButtonLocation: const AboveBarFab(),
-      floatingActionButton: FloatingActionButton(
-        heroTag: null,
-        tooltip: 'Add loan or card',
-        onPressed: () => context.push('/entry'),
-        child: const Icon(Icons.add),
+      appBar: AppBar(
+        title: const Text('Loans'),
+        actions: [
+          IconButton(tooltip: 'Calendar', icon: const Icon(Icons.calendar_month_outlined), onPressed: () => context.push('/calendar')),
+          const SizedBox(width: 8),
+        ],
       ),
       body: LedgerView(
         builder: (context, ledger) {
@@ -60,17 +60,27 @@ class _AccountsScreenState extends State<AccountsScreen> {
           return ListView(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 170),
             children: [
-              Text(
-                '${active.length} active · ${money(monthly.roundToDouble())}/month · ${money(left.roundToDouble())} left',
-                style: TextStyle(color: c.onSurfaceVariant),
+              FadeSlideIn(
+                child: Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(18),
+                    child: Row(children: [
+                      _stat(context, 'Left on all loans', money(left.roundToDouble()), 'incl. future interest'),
+                      _stat(context, 'Every month', money(monthly.roundToDouble()), '${active.length} active'),
+                      _stat(context, 'Set aside', money(ledger.reserve), 'in Profile'),
+                    ]),
+                  ),
+                ),
               ),
-              const SizedBox(height: 12),
               if (_type == null && _query.isEmpty && active.length > 1) ...[
-                FadeSlideIn(child: Card(child: Padding(padding: const EdgeInsets.all(16), child: OwedDonut(ledger: ledger)))),
-                const SizedBox(height: 10),
-                FadeSlideIn(index: 1, child: Card(child: Padding(padding: const EdgeInsets.all(16), child: PayoffTimeline(ledger: ledger)))),
-                const SectionHeader('All loans'),
+                const SectionHeader('Who you owe'),
+                FadeSlideIn(index: 1, child: Card(child: Padding(padding: const EdgeInsets.all(16), child: OwedDonut(ledger: ledger)))),
+                const SectionHeader('When they end'),
+                FadeSlideIn(index: 2, child: Card(child: Padding(padding: const EdgeInsets.all(16), child: PayoffTimeline(ledger: ledger)))),
+                const SectionHeader('EMIs over the next year'),
+                FadeSlideIn(index: 3, child: Card(child: Padding(padding: const EdgeInsets.all(16), child: MonthlyOutgoChart(ledger: ledger)))),
               ],
+              const SectionHeader('All loans'),
               if (ledger.accounts.length > 8)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 10),
@@ -87,26 +97,35 @@ class _AccountsScreenState extends State<AccountsScreen> {
                     children: [_chip('All', null), for (final t in AccountType.values.where(types.contains)) _chip(t.label, t)],
                   ),
                 ),
-              for (final (i, a) in filter(active).indexed)
-                FadeSlideIn(
-                  index: i,
-                  child: Pressable(
-                    child: _AccountRow(ledger: ledger, account: a),
-                  ),
-                ),
+              GroupCard(indent: 66, children: [for (final a in filter(active)) _AccountRow(ledger: ledger, account: a)]),
               if (finished.isNotEmpty) ...[
                 TextButton.icon(
                   onPressed: () => setState(() => _showDone = !_showDone),
                   icon: Icon(_showDone ? Icons.expand_less : Icons.expand_more),
                   label: Text('${_showDone ? 'Hide' : 'Show'} ${finished.length} paid off'),
                 ),
-                if (_showDone)
-                  for (final a in filter(finished)) _AccountRow(ledger: ledger, account: a),
+                if (_showDone) GroupCard(indent: 66, children: [for (final a in filter(finished)) _AccountRow(ledger: ledger, account: a)]),
               ],
             ],
           );
         },
       ),
+    );
+  }
+
+  Widget _stat(BuildContext context, String label, String value, String hint) {
+    final c = Theme.of(context).colorScheme;
+    return Expanded(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(label, style: TextStyle(color: c.onSurfaceVariant, fontSize: 12)),
+        const SizedBox(height: 2),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(value, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 17, fontFeatures: tabular)),
+        ),
+        Text(hint, style: TextStyle(color: c.onSurfaceVariant, fontSize: 11)),
+      ]),
     );
   }
 
@@ -146,9 +165,10 @@ class _AccountRow extends StatelessWidget {
       _ => '$paidCount of ${dues.length} paid · next ${when(next.dueDate)}',
     };
     return Card(
-      margin: const EdgeInsets.only(bottom: 8),
+      margin: EdgeInsets.zero,
+      color: Colors.transparent,
+      elevation: 0,
       child: InkWell(
-        borderRadius: BorderRadius.circular(20),
         onTap: () => context.push('/account/${account.id}'),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(12, 12, 16, 12),
@@ -185,7 +205,7 @@ class _AccountRow extends StatelessWidget {
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
-                      Text(money(left.roundToDouble()), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                      Text(money(left.roundToDouble()), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
                       Text('left', style: TextStyle(color: c.onSurfaceVariant, fontSize: 12)),
                     ],
                   ),
@@ -305,7 +325,7 @@ class _AccountDetailScreenState extends ConsumerState<AccountDetailScreen> {
                       track: c.surfaceContainerHighest,
                       child: Column(mainAxisSize: MainAxisSize.min, children: [
                         Text('${total == 0 ? 0 : (paidTotal / total * 100).round()}%',
-                            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 20)),
+                            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 20)),
                         Text('paid', style: TextStyle(color: c.onSurfaceVariant, fontSize: 11)),
                       ]),
                     ),
@@ -319,7 +339,7 @@ class _AccountDetailScreenState extends ConsumerState<AccountDetailScreen> {
                           child: CountUp(
                             value: left.roundToDouble(),
                             format: (v) => money(v.roundToDouble()),
-                            style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w800, letterSpacing: -1),
+                            style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w700, letterSpacing: -1),
                           ),
                         ),
                         const SizedBox(height: 4),
@@ -369,7 +389,7 @@ class _AccountDetailScreenState extends ConsumerState<AccountDetailScreen> {
                             ),
                             Text(
                               money(ledger.remainingFor(next)),
-                              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 20),
+                              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 20),
                             ),
                           ],
                         ),
@@ -403,6 +423,11 @@ class _AccountDetailScreenState extends ConsumerState<AccountDetailScreen> {
               if (!isCard && schedule.length >= 3) ...[
                 const SectionHeader('Balance over time'),
                 Card(child: Padding(padding: const EdgeInsets.fromLTRB(8, 18, 18, 10), child: BalanceChart(ledger: ledger, account: account))),
+              ],
+
+              if (!isCard && openDues.length >= 2 && (account.emi ?? 0) > 0) ...[
+                const SectionHeader('What if I pay extra?'),
+                _PayExtra(account: account, total: schedule.length, open: openDues),
               ],
 
               // Facts
@@ -523,6 +548,87 @@ class _ScheduleRow extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Try an extra payment and see how much sooner the loan ends and how much
+/// interest it saves, if the lender keeps the EMI and shortens the loan.
+class _PayExtra extends StatefulWidget {
+  final Account account;
+  final int total;
+  final List<Due> open;
+  const _PayExtra({required this.account, required this.total, required this.open});
+
+  @override
+  State<_PayExtra> createState() => _PayExtraState();
+}
+
+class _PayExtraState extends State<_PayExtra> {
+  double _extra = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = Theme.of(context).colorScheme;
+    final a = widget.account;
+    final emi = a.emi!;
+    final remaining = widget.open.length;
+    final r = monthlyRate(annualRate: a.annualRate, principal: a.principal, emi: emi, count: widget.total);
+    final balance = balanceOf(emi: emi, remaining: remaining, r: r);
+    // Slider steps of one EMI, up to what's needed to close the loan.
+    final steps = (balance / emi).floor().clamp(1, 60);
+    final max = (steps * emi).clamp(emi, balance);
+    final extra = _extra.clamp(0.0, max);
+    final res = prepay(emi: emi, remaining: remaining, r: r, extra: extra);
+    final first = widget.open.first.dueDate;
+    final oldEnd = widget.open.last.dueDate;
+    final newEnd = DateTime(first.year, first.month + res.monthsLeft - 1, first.day);
+    final fmt = DateFormat("MMM ''yy");
+    final closes = res.monthsLeft == 0;
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(18, 16, 18, 12),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Expanded(child: Text('Pay extra now', style: TextStyle(color: c.onSurfaceVariant, fontSize: 13))),
+            Text(money(extra.roundToDouble()), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 18, fontFeatures: tabular)),
+          ]),
+          Slider(
+            value: extra,
+            max: max,
+            divisions: steps,
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            onChanged: (v) => setState(() => _extra = v),
+          ),
+          if (extra == 0)
+            Text('Slide to see how much sooner ${a.name} ends.', style: TextStyle(color: c.onSurfaceVariant, fontSize: 13))
+          else ...[
+            Row(children: [
+              _result(context, closes ? 'Loan closes' : 'Ends', closes ? 'Now' : fmt.format(newEnd),
+                  closes ? 'instead of ${fmt.format(oldEnd)}' : '${res.monthsSaved} months sooner'),
+              _result(context, 'Interest saved', r == 0 ? '—' : money(res.interestSaved.roundToDouble()),
+                  r == 0 ? 'no interest rate set' : 'about'),
+            ]),
+            const SizedBox(height: 10),
+            Text(
+              'Total left now ${money(balance.roundToDouble())}. Check with ${a.name} first, as some lenders charge for paying early.',
+              style: TextStyle(color: c.onSurfaceVariant, fontSize: 11),
+            ),
+          ],
+        ]),
+      ),
+    );
+  }
+
+  Widget _result(BuildContext context, String label, String value, String hint) {
+    final c = Theme.of(context).colorScheme;
+    return Expanded(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(label, style: TextStyle(color: c.onSurfaceVariant, fontSize: 12)),
+        Text(value, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 17, color: Color(0xFF22A06B))),
+        Text(hint, style: TextStyle(color: c.onSurfaceVariant, fontSize: 11)),
+      ]),
     );
   }
 }

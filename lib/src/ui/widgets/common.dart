@@ -8,7 +8,6 @@ import '../theme.dart';
 import '../../sheets/google_auth.dart';
 import '../../sheets/spend_log.dart';
 import 'motion.dart';
-import 'sheet_style.dart';
 
 /// Unwraps the ledger's loading / error states once for every screen.
 class LedgerView extends ConsumerWidget {
@@ -108,24 +107,16 @@ class LenderAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = colorFor(name);
+    final c = Theme.of(context).colorScheme;
     final letter = name.trim().isEmpty ? '?' : name.trim().characters.first.toUpperCase();
     final badge = Container(
       width: size,
       height: size,
       alignment: Alignment.center,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(size * .32),
-        gradient: LinearGradient(
-          colors: [Color.lerp(color, Colors.white, .15)!, Color.lerp(color, Colors.black, .2)!],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        boxShadow: [BoxShadow(color: color.withValues(alpha: .35), blurRadius: size * .25, offset: Offset(0, size * .08))],
-      ),
+      decoration: BoxDecoration(color: c.surfaceContainerHigh, shape: BoxShape.circle),
       child: Text(
         letter,
-        style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: size * .44, decoration: TextDecoration.none),
+        style: TextStyle(color: c.onSurface, fontWeight: FontWeight.w700, fontSize: size * .4, decoration: TextDecoration.none),
       ),
     );
     return heroTag == null ? badge : Hero(tag: heroTag!, child: badge);
@@ -148,35 +139,51 @@ String dueWhen(DateTime d, {DateTime? now}) {
 Future<void> quickPay(BuildContext context, WidgetRef ref, Ledger ledger, Due due) async {
   final account = ledger.account(due.accountId);
   final left = ledger.remainingFor(due);
-  final canLog = ref.read(googleAuthProvider).signedIn;
+  final canLog = ref.read(googleAuthProvider).signedIn && hasSpendLog(ref);
   var logIt = canLog && await EmiLogPref.get();
   if (!context.mounted) return;
-  final ok = await showDialog<bool>(
+  final ok = await showModalBottomSheet<bool>(
     context: context,
+    useRootNavigator: true,
     builder: (c) => StatefulBuilder(
-      builder: (c, set) => AlertDialog(
-        title: Text('Mark ${money(left)} as paid?'),
-        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('${account?.name ?? ''} · ${due.title}\nRecorded as paid today.'),
-          if (canLog) ...[
-            const SizedBox(height: 8),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Also add to my spending sheet'),
-              value: logIt,
-              onChanged: (v) => set(() => logIt = v),
-            ),
-          ],
-        ]),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
-          FilledButton(
-            style: FilledButton.styleFrom(minimumSize: const Size(0, 40)),
-            onPressed: () => Navigator.pop(c, true),
-            child: const Text('Mark paid'),
+      builder: (c, set) {
+        final cs = Theme.of(c).colorScheme;
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Row(children: [
+                LenderAvatar(account?.name ?? '?', size: 44),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(account?.name ?? 'Payment', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+                    Text(due.title, style: TextStyle(color: cs.onSurfaceVariant, fontSize: 13)),
+                  ]),
+                ),
+                Text(money(left), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 20, fontFeatures: tabular)),
+              ]),
+              if (canLog) ...[
+                const SizedBox(height: 8),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Also add to my spending sheet'),
+                  value: logIt,
+                  onChanged: (v) => set(() => logIt = v),
+                ),
+              ] else
+                const SizedBox(height: 16),
+              FilledButton.icon(
+                onPressed: () => Navigator.pop(c, true),
+                icon: const Icon(Icons.check_rounded),
+                label: const Text('Mark as paid today'),
+              ),
+              const SizedBox(height: 4),
+              TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
+            ]),
           ),
-        ],
-      ),
+        );
+      },
     ),
   );
   if (ok != true) return;
@@ -195,7 +202,11 @@ Future<void> quickPay(BuildContext context, WidgetRef ref, Ledger ledger, Due du
 /// Adds an EMI payment to the spending log. Returns what was written, or
 /// null (with a message) when there is no log or the write failed.
 Future<({LogTarget target, int row, List<int> columns})?> _logEmi(
-    BuildContext context, WidgetRef ref, Account? account, double amount) async {
+  BuildContext context,
+  WidgetRef ref,
+  Account? account,
+  double amount,
+) async {
   final messenger = ScaffoldMessenger.of(context);
   try {
     final target = await findSpendLog(ref);
@@ -223,7 +234,7 @@ Future<void> swipePay(BuildContext context, WidgetRef ref, Ledger ledger, Due du
   showPaidBurst(context, '${money(left)} paid · ${account?.name ?? ''}');
   final added =
       ref.read(ledgerProvider).value?.payments.where((p) => !before.contains(p.id)).map((p) => p.id).toList() ?? const [];
-  final logged = ref.read(googleAuthProvider).signedIn && await EmiLogPref.get() && context.mounted
+  final logged = ref.read(googleAuthProvider).signedIn && hasSpendLog(ref) && await EmiLogPref.get() && context.mounted
       ? await _logEmi(context, ref, account, left)
       : null;
   if (!context.mounted) return;
@@ -231,7 +242,9 @@ Future<void> swipePay(BuildContext context, WidgetRef ref, Ledger ledger, Due du
     ..hideCurrentSnackBar()
     ..showSnackBar(
       SnackBar(
-        content: Text('${account?.name ?? 'Payment'} marked paid${logged == null ? '' : ' · added to ${logged.target.tab.title}'}'),
+        content: Text(
+          '${account?.name ?? 'Payment'} marked paid${logged == null ? '' : ' · added to ${logged.target.tab.title}'}',
+        ),
         action: SnackBarAction(
           label: 'Undo',
           onPressed: () async {
@@ -255,6 +268,9 @@ class DueTile extends ConsumerWidget {
 
   /// Position in its list, to stagger the entrance animation.
   final int index;
+
+  /// A plain row for use inside a [GroupCard], instead of its own card.
+  final bool flat;
   const DueTile({
     super.key,
     required this.ledger,
@@ -262,6 +278,7 @@ class DueTile extends ConsumerWidget {
     this.showAccount = true,
     this.showPay = false,
     this.index = 0,
+    this.flat = false,
   });
 
   @override
@@ -278,66 +295,66 @@ class DueTile extends ConsumerWidget {
       DueStatus.dueSoon => style.color,
       _ => c.onSurfaceVariant,
     };
-    final card = Pressable(
-      child: Card(
-        margin: const EdgeInsets.only(bottom: 8),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(20),
-          onTap: () => context.push('/due/${due.id}'),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
-            child: Row(
-              children: [
-                LenderAvatar(name),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        showAccount ? name : due.title,
-                        style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      const SizedBox(height: 2),
-                      Text.rich(
-                        TextSpan(
-                          children: [
-                            TextSpan(
-                              text: paid ? 'Paid' : dueWhen(due.dueDate),
-                              style: TextStyle(color: paid ? Colors.green.shade600 : whenColor, fontWeight: FontWeight.w600),
-                            ),
-                            TextSpan(text: showAccount ? ' · ${due.title}' : ' · ${shortDate(due.dueDate)}'),
-                          ],
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(color: c.onSurfaceVariant, fontSize: 13),
-                      ),
-                    ],
+    final row = InkWell(
+      borderRadius: flat ? null : BorderRadius.circular(20),
+      onTap: () => context.push('/due/${due.id}'),
+      child: Padding(
+        padding: flat ? const EdgeInsets.fromLTRB(16, 12, 16, 12) : const EdgeInsets.fromLTRB(12, 10, 10, 10),
+        child: Row(
+          children: [
+            LenderAvatar(name),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    showAccount ? name : due.title,
+                    style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  money(paid ? due.amount : remaining),
-                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15, color: paid ? c.onSurfaceVariant : null),
-                ),
-                if (showPay && !paid) ...[
-                  const SizedBox(width: 4),
-                  IconButton(
-                    tooltip: 'Mark paid',
-                    visualDensity: VisualDensity.compact,
-                    icon: Icon(Icons.check_circle_outline, color: c.primary),
-                    onPressed: () => quickPay(context, ref, ledger, due),
+                  const SizedBox(height: 2),
+                  Text.rich(
+                    TextSpan(
+                      children: [
+                        TextSpan(
+                          text: paid ? 'Paid' : dueWhen(due.dueDate),
+                          style: TextStyle(color: paid ? Colors.green.shade600 : whenColor, fontWeight: FontWeight.w600),
+                        ),
+                        TextSpan(text: showAccount ? ' · ${due.title}' : ' · ${shortDate(due.dueDate)}'),
+                      ],
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: c.onSurfaceVariant, fontSize: 13),
                   ),
                 ],
-              ],
+              ),
             ),
-          ),
+            const SizedBox(width: 8),
+            Text(
+              money(paid ? due.amount : remaining),
+              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15, color: paid ? c.onSurfaceVariant : null),
+            ),
+            if (showPay && !paid && !flat) ...[
+              const SizedBox(width: 4),
+              IconButton(
+                tooltip: 'Mark paid',
+                visualDensity: VisualDensity.compact,
+                icon: Icon(Icons.check_circle_outline, color: c.primary),
+                onPressed: () => quickPay(context, ref, ledger, due),
+              ),
+            ],
+          ],
         ),
       ),
     );
+    final card = flat
+        ? row
+        : Pressable(
+            child: Card(margin: const EdgeInsets.only(bottom: 8), child: row),
+          );
     if (!showPay || paid) return FadeSlideIn(index: index, child: card);
     // Swipe right to mark paid; the row stays and updates in place.
     return FadeSlideIn(
@@ -351,10 +368,10 @@ class DueTile extends ConsumerWidget {
           return false;
         },
         background: Container(
-          margin: const EdgeInsets.only(bottom: 8),
+          margin: flat ? EdgeInsets.zero : const EdgeInsets.only(bottom: 8),
           padding: const EdgeInsets.symmetric(horizontal: 22),
           alignment: Alignment.centerLeft,
-          decoration: BoxDecoration(color: const Color(0xFF22A06B), borderRadius: BorderRadius.circular(20)),
+          decoration: BoxDecoration(color: const Color(0xFF22A06B), borderRadius: flat ? null : BorderRadius.circular(20)),
           child: const Row(
             children: [
               Icon(Icons.check_circle_rounded, color: Colors.white),
@@ -370,6 +387,27 @@ class DueTile extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// Rows sharing one card, separated by thin lines (like phone settings).
+class GroupCard extends StatelessWidget {
+  final List<Widget> children;
+  final double indent;
+  const GroupCard({super.key, required this.children, this.indent = 70});
+
+  @override
+  Widget build(BuildContext context) => Card(
+    margin: const EdgeInsets.only(bottom: 8),
+    child: Column(
+      children: [
+        for (var i = 0; i < children.length; i++) ...[
+          if (i > 0)
+            Divider(height: 1, indent: indent, color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: .6)),
+          children[i],
+        ],
+      ],
+    ),
+  );
 }
 
 void showError(BuildContext context, Object e) {

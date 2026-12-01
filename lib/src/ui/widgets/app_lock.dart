@@ -121,7 +121,7 @@ class _AppLockGateState extends ConsumerState<AppLockGate> with WidgetsBindingOb
                   const AppLogo(size: 88),
                   const SizedBox(height: 20),
                   const Text('DueTrack is locked',
-                      style: TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w800, decoration: TextDecoration.none)),
+                      style: TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w700, decoration: TextDecoration.none)),
                   const SizedBox(height: 28),
                   if (_checked)
                     FilledButton.icon(

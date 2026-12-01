@@ -1,11 +1,11 @@
 # Regenerate with: dart run flutter_native_splash:create
 flutter_native_splash:
-  color: "#4F52F5"
+  color: "#0F766E"
   background_image: assets/icon/background.png
   image: assets/icon/splash_logo.png
   android_12:
     image: assets/icon/splash_logo.png
-    color: "#4F52F5"
-    icon_background_color: "#4F52F5"
+    color: "#0F766E"
+    icon_background_color: "#0F766E"
   ios_content_mode: center
   fullscreen: false

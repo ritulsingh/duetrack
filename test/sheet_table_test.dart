@@ -1,3 +1,4 @@
+import 'package:duetrack/src/sheets/spend_log.dart';
 import 'dart:io';
 
 import 'package:duetrack/src/sheets/sheet_table.dart';
@@ -72,5 +73,15 @@ void main() {
     expect(t.codeLabel('0'), 'Sleep');
     expect(t.codeLabel('1'), 'Work');
     expect(t.dateOf(t.rows.first), isNotNull);
+  });
+
+  test('a brand-new sheet with only headers works as a spending log', () {
+    final t = SheetTable.analyze([
+      ['Date', 'Description', 'Category', 'Amount'],
+    ], const []);
+    expect(t.dateColumn?.header, 'Date');
+    expect(t.amountColumn?.header, 'Amount');
+    expect(t.nextRow, 2);
+    expect(isLogTable(t), isTrue);
   });
 }

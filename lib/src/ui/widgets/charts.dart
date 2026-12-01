@@ -19,6 +19,13 @@ String _compact(double v) {
 
 bool _real(Due d) => d.title != 'Paid before DueTrack';
 
+/// Distinct chart colours: loans ranked by what's owed, one palette colour
+/// each, so two loans never share a colour.
+Map<String, Color> lenderColors(Ledger ledger) {
+  final ranked = [...ledger.accounts]..sort((a, b) => ledger.outstandingFor(b.id).compareTo(ledger.outstandingFor(a.id)));
+  return {for (final (i, a) in ranked.indexed) a.id: chartPalette[i % chartPalette.length]};
+}
+
 /// A circular progress ring that sweeps to [value] (0–1), with a child in
 /// the middle.
 class ProgressRing extends StatelessWidget {
@@ -105,7 +112,7 @@ class _MonthlyOutgoChartState extends State<MonthlyOutgoChart> {
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(DateFormat('MMMM yyyy').format(months[shown]), style: TextStyle(color: c.onSurfaceVariant, fontSize: 12)),
             Text(money(totals[shown].roundToDouble()),
-                style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, fontFeatures: tabular)),
+                style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700, fontFeatures: tabular)),
           ]),
         ),
         if (totals.last < totals.first)
@@ -161,7 +168,7 @@ class _MonthlyOutgoChartState extends State<MonthlyOutgoChart> {
                     width: 16,
                     borderRadius: BorderRadius.circular(6),
                     gradient: i == shown
-                        ? const LinearGradient(colors: [brandViolet, brand], begin: Alignment.topCenter, end: Alignment.bottomCenter)
+                        ? const LinearGradient(colors: [brandAccent, brand], begin: Alignment.topCenter, end: Alignment.bottomCenter)
                         : null,
                     color: i == shown ? null : c.primary.withValues(alpha: .28),
                   ),
@@ -189,6 +196,7 @@ class OwedDonut extends StatelessWidget {
     ]..sort((a, b) => b.$2.compareTo(a.$2));
     final total = parts.fold(0.0, (s, p) => s + p.$2);
     if (total == 0) return const SizedBox.shrink();
+    final colors = lenderColors(ledger);
     return Row(children: [
       SizedBox.square(
         dimension: 130,
@@ -200,13 +208,13 @@ class OwedDonut extends StatelessWidget {
               startDegreeOffset: -90,
               sections: [
                 for (final (a, v) in parts)
-                  PieChartSectionData(value: v, color: colorFor(a.name), radius: 18, showTitle: false),
+                  PieChartSectionData(value: v, color: colors[a.id], radius: 18, showTitle: false),
               ],
             ),
             duration: Motion.slow,
           ),
           Column(mainAxisSize: MainAxisSize.min, children: [
-            Text(_compact(total), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
+            Text(_compact(total), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 18)),
             Text('owed', style: TextStyle(color: c.onSurfaceVariant, fontSize: 11)),
           ]),
         ]),
@@ -218,7 +226,7 @@ class OwedDonut extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 3),
               child: Row(children: [
-                Container(width: 10, height: 10, decoration: BoxDecoration(color: colorFor(a.name), borderRadius: BorderRadius.circular(3))),
+                Container(width: 10, height: 10, decoration: BoxDecoration(color: colors[a.id], borderRadius: BorderRadius.circular(3))),
                 const SizedBox(width: 8),
                 Expanded(child: Text(a.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13))),
                 Text('${(v / total * 100).round()}%', style: TextStyle(color: c.onSurfaceVariant, fontSize: 12, fontFeatures: tabular)),
@@ -250,13 +258,14 @@ class PayoffTimeline extends StatelessWidget {
     }
     if (rows.isEmpty) return const SizedBox.shrink();
     rows.sort((x, y) => x.$2.compareTo(y.$2));
+    final colors = lenderColors(ledger);
     final end = rows.last.$2;
     final span = math.max(1, end.difference(today).inDays);
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [
         const Icon(Icons.flag_rounded, color: Color(0xFF22A06B), size: 20),
         const SizedBox(width: 6),
-        Text('Debt-free by ${DateFormat('MMM yyyy').format(end)}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+        Text('Debt-free by ${DateFormat('MMM yyyy').format(end)}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
       ]),
       Text('${(end.difference(today).inDays / 30.4).round()} months to go', style: TextStyle(color: c.onSurfaceVariant, fontSize: 12)),
       const SizedBox(height: 14),
@@ -287,7 +296,7 @@ class PayoffTimeline extends StatelessWidget {
                           height: 14,
                           decoration: BoxDecoration(
                             borderRadius: BorderRadius.circular(99),
-                            gradient: LinearGradient(colors: [colorFor(a.name).withValues(alpha: .55), colorFor(a.name)]),
+                            gradient: LinearGradient(colors: [colors[a.id]!.withValues(alpha: .55), colors[a.id]!]),
                           ),
                         ),
                       ),
@@ -455,7 +464,7 @@ class UpcomingStrip extends StatelessWidget {
                     ),
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Row(children: [
-                        Text('${d.dueDate.day}', style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800, height: 1)),
+                        Text('${d.dueDate.day}', style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w700, height: 1)),
                         const SizedBox(width: 4),
                         Text(DateFormat('MMM').format(d.dueDate), style: TextStyle(color: c.onSurfaceVariant, fontWeight: FontWeight.w600)),
                       ]),
@@ -472,7 +481,7 @@ class UpcomingStrip extends StatelessWidget {
                       ]),
                       const SizedBox(height: 2),
                       Text(money(ledger.remainingFor(d).roundToDouble()),
-                          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16, fontFeatures: tabular)),
+                          style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16, fontFeatures: tabular)),
                     ]),
                   ),
                 ),

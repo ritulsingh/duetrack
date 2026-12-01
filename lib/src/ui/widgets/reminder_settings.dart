@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../notifications/notification_service.dart';
 import '../../notifications/reminder_prefs.dart';
+import '../../sheets/sheets_store.dart';
 
 /// Settings card for payment reminders and the daily log nudge.
 class ReminderSettings extends ConsumerStatefulWidget {
@@ -69,6 +70,7 @@ class _ReminderSettingsState extends ConsumerState<ReminderSettings> with Widget
     final c = Theme.of(context).colorScheme;
     final prefs = ref.watch(reminderPrefsProvider).value ?? const ReminderPrefs();
     final scheduled = ref.watch(reminderSyncProvider).value;
+    final hasSheet = ref.watch(connectedSheetsProvider).value?.isNotEmpty ?? false;
 
     return Card(
       child: Padding(
@@ -121,7 +123,7 @@ class _ReminderSettingsState extends ConsumerState<ReminderSettings> with Widget
           SwitchListTile(
             secondary: const Icon(Icons.edit_note),
             title: const Text('Daily spending reminder'),
-            subtitle: const Text('A nudge to log today in your sheet'),
+            subtitle: Text(hasSheet ? 'A nudge to log today in your sheet' : 'Starts once you connect or create a spending sheet'),
             value: prefs.daily,
             onChanged: (v) => _edit((p) => p.copyWith(daily: v)),
           ),

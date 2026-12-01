@@ -45,7 +45,7 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
               const SizedBox(height: 20),
               const Text('Welcome to DueTrack',
                   textAlign: TextAlign.center,
-                  style: TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.w800, letterSpacing: -.5)),
+                  style: TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.w700, letterSpacing: -.5)),
               const SizedBox(height: 8),
               const Text('Never miss an EMI, and log spending straight into your Google Sheet.',
                   textAlign: TextAlign.center, style: TextStyle(color: Color(0xDDFFFFFF), fontSize: 15, height: 1.4)),
@@ -68,7 +68,7 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
                 onPressed: _busy ? null : _signIn,
                 icon: _busy
                     ? const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                    : const Text('G', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: brandA)),
+                    : const Text('G', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: brandA)),
                 label: const Text('Continue with Google'),
               ),
               const SizedBox(height: 8),

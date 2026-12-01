@@ -4,12 +4,16 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../data/models.dart';
-import '../theme.dart';
 import '../../sheets/google_auth.dart';
+import '../../sheets/spend_log.dart';
+import '../theme.dart';
 import '../widgets/charts.dart';
 import '../widgets/common.dart';
 import '../widgets/motion.dart';
+import '../widgets/sheet_style.dart';
+import '../widgets/spend_setup.dart';
 
+/// Home, in three calm blocks: this month, what's next, and every loan.
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
 
@@ -20,317 +24,277 @@ class HomeScreen extends ConsumerWidget {
     final first = profile?.name?.split(' ').first;
     final h = DateTime.now().hour;
     final greet = h < 12 ? 'Good morning' : (h < 17 ? 'Good afternoon' : 'Good evening');
-    return Stack(
-      children: [
-        Positioned.fill(child: ColoredBox(color: c.surface)),
-        const AuroraGlow(),
-        Scaffold(
-          backgroundColor: Colors.transparent,
-          appBar: AppBar(
-            backgroundColor: Colors.transparent,
-            toolbarHeight: 76,
-            title: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  DateFormat('EEEE, d MMMM').format(DateTime.now()),
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: c.onSurfaceVariant),
-                ),
-                Text(first == null ? greet : '$greet, $first'),
-              ],
+    return Scaffold(
+      appBar: AppBar(
+        toolbarHeight: 72,
+        title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(DateFormat('EEEE, d MMMM').format(DateTime.now()),
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: c.onSurfaceVariant)),
+          Text(first == null ? greet : '$greet, $first'),
+        ]),
+        actions: [
+          if (profile?.photoUrl != null)
+            Padding(
+              padding: const EdgeInsets.only(right: 16),
+              child: GestureDetector(
+                onTap: () => context.go('/settings'),
+                child: CircleAvatar(radius: 18, backgroundImage: NetworkImage(profile!.photoUrl!)),
+              ),
             ),
-            actions: [
-              if (profile?.photoUrl != null)
-                Padding(
-                  padding: const EdgeInsets.only(right: 16),
-                  child: GestureDetector(
-                    onTap: () => context.go('/settings'),
-                    child: CircleAvatar(radius: 20, backgroundImage: NetworkImage(profile!.photoUrl!)),
-                  ),
-                ),
-            ],
-          ),
-          floatingActionButtonLocation: const AboveBarFab(),
-          floatingActionButton: FloatingActionButton.extended(
-        heroTag: null,
-        tooltip: 'Add an expense to your sheet',
-        onPressed: () => context.push('/quick-add'),
-        icon: const Icon(Icons.add),
-        label: const Text('Expense'),
+        ],
       ),
-          body: LedgerView(
-            builder: (context, ledger) {
-              final now = DateTime.now();
-              final today = DateTime(now.year, now.month, now.day);
-              final open = ledger.openDues;
-              final overdue = open.where((d) => ledger.statusOf(d) == DueStatus.overdue).toList();
-              final upcoming = open.where((d) => !d.dueDate.isBefore(today)).toList();
-              final weekEnd = today.add(const Duration(days: 7));
-              final monthEnd = DateTime(now.year, now.month + 1, 1).add(const Duration(days: 30));
-              final thisWeek = upcoming.where((d) => d.dueDate.isBefore(weekEnd)).toList();
-              final later = upcoming.where((d) => !d.dueDate.isBefore(weekEnd) && d.dueDate.isBefore(monthEnd)).take(10).toList();
-              final next = overdue.isNotEmpty ? overdue.first : upcoming.firstOrNull;
-              final soon = [...thisWeek, ...later].where((d) => d != next).take(10).toList();
-
-              if (ledger.accounts.isEmpty) {
-                return ListView(
-                  padding: const EdgeInsets.all(16),
-                  children: [
-                    _MonthCard(ledger: ledger),
-                    const SizedBox(height: 24),
-                    const EmptyState(
-                      icon: Icons.account_balance_outlined,
-                      title: 'Nothing tracked yet',
-                      message: 'Add a loan from the Loans tab, or import your loans from a sheet in Settings.',
-                    ),
-                  ],
-                );
-              }
-              return ListView(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 170),
-                children: [
-                  FadeSlideIn(child: _MonthCard(ledger: ledger)),
-                  if (next != null) ...[
-                    const SectionHeader('Next payment'),
-                    FadeSlideIn(
-                      index: 1,
-                      child: _NextCard(ledger: ledger, due: next),
-                    ),
-                  ],
-                  if (overdue.length > (next == overdue.firstOrNull ? 1 : 0)) ...[
-                    SectionHeader('Overdue', trailing: _count(context, overdue.length, c.error)),
-                    for (final (i, d) in overdue.where((d) => d != next).indexed)
-                      DueTile(ledger: ledger, due: d, showPay: true, index: i + 2),
-                  ],
-                  if (soon.isNotEmpty) ...[
-                    SectionHeader(
-                      'Coming up',
-                      trailing: TextButton(onPressed: () => context.go('/calendar'), child: const Text('Calendar')),
-                    ),
-                    UpcomingStrip(ledger: ledger, dues: soon),
-                  ],
-                  const SectionHeader('EMIs over the next year'),
-                  FadeSlideIn(
-                    index: 3,
-                    child: Card(
-                      child: Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: MonthlyOutgoChart(ledger: ledger),
-                      ),
-                    ),
-                  ),
-                  if (next == null)
-                    const EmptyState(icon: Icons.celebration_outlined, title: 'All paid up', message: 'Nothing due right now.'),
-                ],
-              );
-            },
-          ),
-        ),
-      ],
+      body: LedgerView(builder: (context, ledger) {
+        final next = ledger.openDues.take(3).toList();
+        return ListView(padding: const EdgeInsets.fromLTRB(16, 0, 16, 120), children: [
+          FadeSlideIn(child: _Hero(ledger: ledger)),
+          if (ledger.accounts.isEmpty)
+            const Padding(
+              padding: EdgeInsets.only(top: 24),
+              child: EmptyState(
+                icon: Icons.account_balance_outlined,
+                title: 'Nothing tracked yet',
+                message: 'Tap + below to add a loan, or import your loans from a sheet in Profile.',
+              ),
+            )
+          else ...[
+            const _Spending(),
+            SectionHeader('Next up', trailing: _link('Calendar', () => context.push('/calendar'))),
+            if (next.isEmpty)
+              const EmptyState(icon: Icons.celebration_outlined, title: 'All paid up', message: 'Nothing left to pay.')
+            else
+              FadeSlideIn(
+                index: 1,
+                child: GroupCard(children: [
+                  for (final (i, d) in next.indexed) DueTile(ledger: ledger, due: d, showPay: true, flat: true, index: i),
+                ]),
+              ),
+            SectionHeader('Your loans', trailing: _link('See all', () => context.go('/accounts'))),
+            FadeSlideIn(index: 2, child: _Loans(ledger: ledger)),
+          ],
+        ]);
+      }),
     );
   }
 
-  Widget _count(BuildContext context, int n, Color color) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
-    decoration: BoxDecoration(color: color.withValues(alpha: .15), borderRadius: BorderRadius.circular(99)),
-    child: Text(
-      '$n',
-      style: TextStyle(color: color, fontWeight: FontWeight.w700),
-    ),
-  );
+  Widget _link(String text, VoidCallback onTap) => TextButton(
+        onPressed: onTap,
+        style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
+        child: Text(text),
+      );
 }
 
-/// This month at a glance: what's left, how much is done, and totals.
-class _MonthCard extends StatelessWidget {
+/// This month's number, and underneath the bigger picture: everything left
+/// and when it all ends.
+class _Hero extends StatelessWidget {
   final Ledger ledger;
-  const _MonthCard({required this.ledger});
+  const _Hero({required this.ledger});
 
   @override
   Widget build(BuildContext context) {
     final now = DateTime.now();
-    final end = DateTime(now.year, now.month + 1, 1);
-    final start = DateTime(now.year, now.month, 1);
+    final today = DateUtils.dateOnly(now);
+    final start = DateTime(now.year, now.month);
+    final end = DateTime(now.year, now.month + 1);
     final monthDues = ledger.dues.where((d) => !d.dueDate.isBefore(start) && d.dueDate.isBefore(end)).toList();
-    final monthTotal = monthDues.fold(0.0, (s, d) => s + d.amount);
-    final monthPaid = monthDues.fold(0.0, (s, d) => s + (d.amount - ledger.remainingFor(d)));
-    final left = ledger.leftThisMonth(); // includes anything overdue
-    final progress = monthTotal == 0 ? 0.0 : (monthPaid / monthTotal).clamp(0.0, 1.0);
+    final total = monthDues.fold(0.0, (s, d) => s + d.amount);
+    final paid = monthDues.fold(0.0, (s, d) => s + (d.amount - ledger.remainingFor(d)));
+    final left = ledger.leftThisMonth();
+    final progress = total == 0 ? 0.0 : (paid / total).clamp(0.0, 1.0);
+    final open = ledger.openDues;
+    final allLeft = ledger.totalOutstanding;
+    final freeBy = open.isEmpty ? null : open.last.dueDate;
+    final months = freeBy == null ? 0 : (freeBy.difference(today).inDays / 30.4).round();
+
     const fg = Colors.white;
+    final soft = fg.withValues(alpha: .75);
+    Widget fact(String label, String value) => Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(label, style: TextStyle(color: soft, fontSize: 12)),
+            const SizedBox(height: 2),
+            Text(value, style: TextStyle(color: fg, fontWeight: FontWeight.w700, fontSize: 15, fontFeatures: tabular)),
+          ]),
+        );
 
     return Container(
-      padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
+      padding: const EdgeInsets.fromLTRB(22, 22, 20, 18),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(26),
-        gradient: const LinearGradient(colors: [brand, brandViolet], begin: Alignment.topLeft, end: Alignment.bottomRight),
-        boxShadow: [BoxShadow(color: brand.withValues(alpha: .35), blurRadius: 24, offset: const Offset(0, 10))],
+        borderRadius: BorderRadius.circular(28),
+        gradient: const LinearGradient(colors: [brand, brandAccent], begin: Alignment.topLeft, end: Alignment.bottomRight),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Left to pay in ${DateFormat('MMMM').format(now)}', style: TextStyle(color: fg.withValues(alpha: .8))),
-                    const SizedBox(height: 2),
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerLeft,
-                      child: CountUp(
-                        value: left.roundToDouble(),
-                        format: (v) => money(v.roundToDouble()),
-                        style: const TextStyle(color: fg, fontSize: 36, fontWeight: FontWeight.w800, letterSpacing: -1),
-                      ),
-                    ),
-                  ],
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Left to pay in ${DateFormat('MMMM').format(now)}', style: TextStyle(color: soft)),
+              const SizedBox(height: 4),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: CountUp(
+                  value: left.roundToDouble(),
+                  format: (v) => money(v.roundToDouble()),
+                  style: const TextStyle(color: fg, fontSize: 38, fontWeight: FontWeight.w700, letterSpacing: -1),
                 ),
               ),
-              const SizedBox(width: 12),
-              ProgressRing(
-                value: progress,
-                size: 80,
-                stroke: 9,
-                color: Colors.white,
-                track: fg.withValues(alpha: .22),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      '${(progress * 100).round()}%',
-                      style: const TextStyle(color: fg, fontWeight: FontWeight.w800, fontSize: 18),
-                    ),
-                    Text('paid', style: TextStyle(color: fg.withValues(alpha: .75), fontSize: 10)),
-                  ],
-                ),
+              const SizedBox(height: 4),
+              Text(
+                total == 0 ? 'Nothing due this month' : '${money(paid.roundToDouble())} of ${money(total.roundToDouble())} paid',
+                style: TextStyle(color: soft, fontSize: 13),
               ),
-            ],
+            ]),
           ),
-          const SizedBox(height: 6),
-          Text(
-            monthTotal == 0
-                ? 'Nothing due this month'
-                : '${money(monthPaid.roundToDouble())} of ${money(monthTotal.roundToDouble())} paid this month',
-            style: TextStyle(color: fg.withValues(alpha: .8), fontSize: 13),
+          ProgressRing(
+            value: progress,
+            size: 72,
+            stroke: 7,
+            color: fg,
+            track: fg.withValues(alpha: .22),
+            child: Text('${(progress * 100).round()}%', style: const TextStyle(color: fg, fontWeight: FontWeight.w700, fontSize: 16)),
           ),
-          const SizedBox(height: 14),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _Stat(
-                label: 'All loans left',
-                value: money(ledger.totalOutstanding.roundToDouble()),
-                hint: 'incl. future interest',
-              ),
-              _Stat(
-                label: 'Set aside',
-                value: money(ledger.reserve),
-                onTap: () => context.go('/settings'),
-                hint: ledger.reserve == 0
-                    ? 'Tap to add'
-                    : (ledger.reserve >= left
-                          ? 'Covers this month'
-                          : 'Short by ${money((left - ledger.reserve).roundToDouble())}'),
-              ),
-            ],
+        ]),
+        if (freeBy != null) ...[
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 16),
+            child: Divider(height: 1, color: fg.withValues(alpha: .2)),
           ),
+          Row(children: [
+            fact('Left on all loans', money(allLeft.roundToDouble())),
+            fact('Debt-free', '${DateFormat('MMM yyyy').format(freeBy)} · ${months}m'),
+          ]),
         ],
-      ),
+      ]),
     );
   }
 }
 
-class _Stat extends StatelessWidget {
-  final String label;
-  final String value;
-  final String? hint;
-  final VoidCallback? onTap;
-  const _Stat({required this.label, required this.value, this.hint, this.onTap});
+/// One quiet line per loan: name, what's left, and a bar for how far along.
+class _Loans extends StatelessWidget {
+  final Ledger ledger;
+  const _Loans({required this.ledger});
 
   @override
   Widget build(BuildContext context) {
-    const fg = Colors.white;
-    return Expanded(
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(label, style: TextStyle(color: fg.withValues(alpha: .75), fontSize: 12)),
-            Text(
-              value,
-              style: const TextStyle(color: fg, fontWeight: FontWeight.w700, fontSize: 17, fontFeatures: tabular),
+    final c = Theme.of(context).colorScheme;
+    final colors = lenderColors(ledger);
+    final rows = [
+      for (final a in ledger.accounts)
+        if (ledger.outstandingFor(a.id) > 0.5) a,
+    ]..sort((a, b) => ledger.outstandingFor(b.id).compareTo(ledger.outstandingFor(a.id)));
+    if (rows.isEmpty) {
+      return const Card(child: Padding(padding: EdgeInsets.all(20), child: Center(child: Text('Every loan is paid off'))));
+    }
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Column(children: [
+          for (final a in rows)
+            InkWell(
+              onTap: () => context.push('/account/${a.id}'),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(18, 12, 18, 12),
+                child: Builder(builder: (context) {
+                  final dues = ledger.duesFor(a.id).where((d) => d.title != 'Paid before DueTrack').toList();
+                  final done = dues.isEmpty ? 0.0 : dues.where(ledger.isPaid).length / dues.length;
+                  return Column(children: [
+                    Row(children: [
+                      Expanded(
+                        child: Text(a.name,
+                            maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
+                      ),
+                      Text(money(ledger.outstandingFor(a.id).roundToDouble()),
+                          style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, fontFeatures: tabular)),
+                    ]),
+                    const SizedBox(height: 8),
+                    AnimatedBar(value: done, height: 4, color: colors[a.id], background: c.onSurface.withValues(alpha: .08)),
+                  ]);
+                }),
+              ),
             ),
-            if (hint != null) Text(hint!, style: TextStyle(color: fg.withValues(alpha: .65), fontSize: 11)),
-          ],
-        ),
+        ]),
       ),
     );
   }
 }
 
-/// The very next payment, big, with a one-tap way to mark it paid.
-class _NextCard extends ConsumerWidget {
-  final Ledger ledger;
-  final Due due;
-  const _NextCard({required this.ledger, required this.due});
+/// This month's spending from your sheet, with a quick way to add more.
+/// Shows nothing until a spending log is connected.
+class _Spending extends ConsumerWidget {
+  const _Spending();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final st = ref.watch(spendLogProvider);
+    final log = st.value;
+    if (log == null) {
+      // Loaded and nothing found: offer to set one up, unless put away.
+      final none = st.hasValue && !st.isLoading;
+      return none && !ref.watch(spendSetupHiddenProvider) ? const SpendSetupCard(dismissible: true) : const SizedBox.shrink();
+    }
     final c = Theme.of(context).colorScheme;
-    final account = ledger.account(due.accountId);
-    final status = ledger.statusOf(due);
-    final late = status == DueStatus.overdue;
-    final whenColor = late
-        ? c.error
-        : (status == DueStatus.dueToday || status == DueStatus.dueSoon ? statusStyle(status, c).color : c.onSurfaceVariant);
-    return Card(
-      child: InkWell(
-        borderRadius: BorderRadius.circular(20),
-        onTap: () => context.push('/due/${due.id}'),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  LenderAvatar(account?.name ?? '?', size: 48),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(account?.name ?? 'Payment', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 17)),
-                        Text(
-                          '${due.title} · ${shortDate(due.dueDate)}',
-                          style: TextStyle(color: c.onSurfaceVariant, fontSize: 13),
+    final now = DateTime.now();
+    final s = monthSpend(log.table, now);
+    final total = s.top.fold(0.0, (a, e) => a + e.value);
+    final top = s.top.take(3).toList();
+    final hint = [
+      if (s.today > 0) '${money(s.today.roundToDouble())} today',
+      if (s.lastMonth > 0) '${money(s.lastMonth.roundToDouble())} last month',
+    ].join(' · ');
+
+    return FadeSlideIn(
+      index: 1,
+      child: Card(
+        margin: const EdgeInsets.only(top: 12),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => context.push('/sheet/${log.sheetId}?tab=${log.tab.gid}'),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(18, 16, 14, 16),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('Spent in ${DateFormat('MMMM').format(now)}', style: TextStyle(color: c.onSurfaceVariant, fontSize: 13)),
+                    const SizedBox(height: 2),
+                    Text(money(s.month.roundToDouble()),
+                        style: TextStyle(fontWeight: FontWeight.w700, fontSize: 24, fontFeatures: tabular)),
+                    if (hint.isNotEmpty) Text(hint, style: TextStyle(color: c.onSurfaceVariant, fontSize: 12)),
+                  ]),
+                ),
+                FilledButton.tonalIcon(
+                  style: FilledButton.styleFrom(minimumSize: const Size(0, 40), padding: const EdgeInsets.symmetric(horizontal: 14)),
+                  onPressed: () => context.push('/quick-add'),
+                  icon: const Icon(Icons.add, size: 18),
+                  label: const Text('Add'),
+                ),
+              ]),
+              if (top.isNotEmpty && total > 0) ...[
+                const SizedBox(height: 14),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(99),
+                  child: SizedBox(
+                    height: 6,
+                    child: Row(children: [
+                      for (final (i, e) in top.indexed)
+                        Expanded(flex: (e.value / total * 1000).round().clamp(1, 1000), child: Container(color: chartPalette[i])),
+                      if (s.top.length > 3)
+                        Expanded(
+                          flex: ((total - top.fold(0.0, (a, e) => a + e.value)) / total * 1000).round().clamp(1, 1000),
+                          child: Container(color: c.onSurface.withValues(alpha: .12)),
                         ),
-                      ],
-                    ),
+                    ]),
                   ),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Text(money(ledger.remainingFor(due)), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 20)),
-                      Text(
-                        dueWhen(due.dueDate),
-                        style: TextStyle(color: whenColor, fontWeight: FontWeight.w700, fontSize: 13),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-              const SizedBox(height: 14),
-              FilledButton.tonalIcon(
-                style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(46)),
-                onPressed: () => quickPay(context, ref, ledger, due),
-                icon: const Icon(Icons.check),
-                label: const Text('Mark as paid'),
-              ),
-            ],
+                ),
+                const SizedBox(height: 10),
+                Wrap(spacing: 14, runSpacing: 6, children: [
+                  for (final (i, e) in top.indexed)
+                    Row(mainAxisSize: MainAxisSize.min, children: [
+                      Container(width: 8, height: 8, decoration: BoxDecoration(color: chartPalette[i], shape: BoxShape.circle)),
+                      const SizedBox(width: 6),
+                      Text('${e.key} ${money(e.value.roundToDouble())}', style: TextStyle(color: c.onSurfaceVariant, fontSize: 12)),
+                    ]),
+                ]),
+              ],
+            ]),
           ),
         ),
       ),

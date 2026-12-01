@@ -23,7 +23,7 @@ class ReminderPrefs {
     this.dues = true,
     this.daysBefore = 1,
     this.dueMinutes = 9 * 60,
-    this.daily = false,
+    this.daily = true,
     this.dailyMinutes = 21 * 60,
   });
 
@@ -47,7 +47,7 @@ class ReminderPrefs {
         dues: j['dues'] as bool? ?? true,
         daysBefore: j['daysBefore'] as int? ?? 1,
         dueMinutes: j['dueMinutes'] as int? ?? 9 * 60,
-        daily: j['daily'] as bool? ?? false,
+        daily: j['daily'] as bool? ?? true,
         dailyMinutes: j['dailyMinutes'] as int? ?? 21 * 60,
       );
 }
@@ -67,5 +67,30 @@ class ReminderPrefsNotifier extends AsyncNotifier<ReminderPrefs> {
     final next = edit(state.value ?? const ReminderPrefs());
     state = AsyncData(next);
     await (await SharedPreferences.getInstance()).setString(_key, jsonEncode(next.toJson()));
+  }
+}
+
+/// The last day an entry was saved to a sheet from the app, so the daily
+/// "log your spending" nudge can skip days you've already logged.
+final lastLoggedProvider = NotifierProvider<LastLogged, DateTime?>(LastLogged.new);
+
+class LastLogged extends Notifier<DateTime?> {
+  static const _key = 'duetrack.lastLogged';
+
+  @override
+  DateTime? build() {
+    SharedPreferences.getInstance().then((p) {
+      final v = p.getString(_key);
+      if (v != null) state = DateTime.tryParse(v);
+    });
+    return null;
+  }
+
+  Future<void> markToday() async {
+    final n = DateTime.now();
+    final today = DateTime(n.year, n.month, n.day);
+    if (state == today) return;
+    state = today;
+    await (await SharedPreferences.getInstance()).setString(_key, today.toIso8601String());
   }
 }

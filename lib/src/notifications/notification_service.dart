@@ -34,7 +34,7 @@ class NotificationService {
     importance: Importance.high,
     priority: Priority.high,
     icon: 'ic_notification',
-    color: Color(0xFF3D5AFE),
+    color: Color(0xFF0F766E),
   );
   static const _dailyChannel = AndroidNotificationDetails(
     'daily',
@@ -42,7 +42,7 @@ class NotificationService {
     channelDescription: 'A daily nudge to log your spending',
     importance: Importance.defaultImportance,
     icon: 'ic_notification',
-    color: Color(0xFF3D5AFE),
+    color: Color(0xFF0F766E),
   );
   static const _ios = DarwinNotificationDetails(presentAlert: true, presentBanner: true, presentSound: true);
 
@@ -99,7 +99,7 @@ class NotificationService {
   }
 
   /// Replaces every scheduled reminder with [dues] plus the daily nudge.
-  Future<int> schedule(List<PlannedReminder> dues, {int? dailyMinutes, String? dailyRoute, String? dailySheet}) async {
+  Future<int> schedule(List<PlannedReminder> dues, {int? dailyMinutes, String? dailyRoute, String? dailySheet, bool loggedToday = false}) async {
     await init();
     if (!_ready) return 0;
     await _plugin.cancelAllPendingNotifications();
@@ -115,22 +115,30 @@ class NotificationService {
         payload: r.payload,
       );
     }
+    var daily = 0;
     if (dailyMinutes != null) {
+      // One nudge a day for the next two weeks (re-planned every time the app
+      // opens), skipping today once something has been logged.
       final now = tz.TZDateTime.now(tz.local);
-      var at = tz.TZDateTime(tz.local, now.year, now.month, now.day, dailyMinutes ~/ 60, dailyMinutes % 60);
-      if (!at.isAfter(now)) at = at.add(const Duration(days: 1));
-      await _plugin.zonedSchedule(
-        id: 1,
-        scheduledDate: at,
-        notificationDetails: const NotificationDetails(android: _dailyChannel, iOS: _ios),
-        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-        matchDateTimeComponents: DateTimeComponents.time,
-        title: "Log today's spending",
-        body: dailySheet == null ? 'Takes a few seconds. Tap to add it.' : 'Tap to add it to $dailySheet.',
-        payload: dailyRoute ?? '/sheets',
-      );
+      for (var day = 0; day < 14; day++) {
+        final at = tz.TZDateTime(tz.local, now.year, now.month, now.day + day, dailyMinutes ~/ 60, dailyMinutes % 60);
+        if (!at.isAfter(now)) continue;
+        if (day == 0 && loggedToday) continue;
+        await _plugin.zonedSchedule(
+          id: 2 + day,
+          scheduledDate: at,
+          notificationDetails: const NotificationDetails(android: _dailyChannel, iOS: _ios),
+          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+          title: "Log today's spending",
+          body: dailySheet == null
+              ? "You haven't logged anything today. Tap to add it."
+              : "Nothing added to $dailySheet today yet. Tap to add it.",
+          payload: dailyRoute ?? '/sheets',
+        );
+        daily++;
+      }
     }
-    return dues.length + (dailyMinutes == null ? 0 : 1);
+    return dues.length + daily;
   }
 
   Future<void> showTest() async {
@@ -156,14 +164,17 @@ final reminderSyncProvider = FutureProvider<int>((ref) async {
   final ledger = await ref.watch(ledgerProvider.future);
   final prefs = await ref.watch(reminderPrefsProvider.future);
   final sheets = await ref.watch(connectedSheetsProvider.future);
+  final logged = ref.watch(lastLoggedProvider);
+  final n = DateTime.now();
   final svc = NotificationService.instance;
   if (!await svc.enabled()) return 0;
   final plan = planDueReminders(ledger, prefs, DateTime.now());
   final sheet = sheets.firstOrNull;
   return svc.schedule(
     plan,
-    dailyMinutes: prefs.daily ? prefs.dailyMinutes : null,
+    dailyMinutes: prefs.daily && sheets.isNotEmpty ? prefs.dailyMinutes : null,
     dailyRoute: sheet == null ? '/sheets' : '/quick-add',
     dailySheet: sheet?.title,
+    loggedToday: logged == DateTime(n.year, n.month, n.day),
   );
 });

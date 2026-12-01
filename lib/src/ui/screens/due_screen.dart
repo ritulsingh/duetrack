@@ -9,7 +9,6 @@ import '../theme.dart';
 import '../widgets/charts.dart';
 import '../widgets/common.dart';
 import '../widgets/motion.dart';
-import '../widgets/sheet_style.dart';
 import 'sheets.dart';
 
 /// One payment: a big countdown to the due date, how much of it is paid,
@@ -32,7 +31,6 @@ class DueScreen extends ConsumerWidget {
       final paid = ledger.paidFor(id);
       final left = ledger.remainingFor(due);
       final s = statusStyle(status, c);
-      final color = colorFor(account?.name ?? '');
       final days = DateUtils.dateOnly(due.dueDate).difference(DateUtils.dateOnly(DateTime.now())).inDays;
       final payments = ledger.payments.where((p) => p.dueId == id).toList()..sort((a, b) => b.paidOn.compareTo(a.paidOn));
 
@@ -48,35 +46,27 @@ class DueScreen extends ConsumerWidget {
           FadeSlideIn(
             child: Container(
               padding: const EdgeInsets.all(22),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(26),
-                gradient: LinearGradient(
-                  colors: [color.withValues(alpha: .95), Color.lerp(color, brandViolet, .55)!],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-                boxShadow: [BoxShadow(color: color.withValues(alpha: .35), blurRadius: 24, offset: const Offset(0, 10))],
-              ),
+              decoration: BoxDecoration(color: c.surfaceContainerLow, borderRadius: BorderRadius.circular(24)),
               child: Column(children: [
                 Row(children: [
                   Container(
                     width: 40,
                     height: 40,
                     alignment: Alignment.center,
-                    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12)),
+                    decoration: BoxDecoration(color: c.surfaceContainerHigh, shape: BoxShape.circle),
                     child: Text(
                       (account?.name ?? '?').characters.first.toUpperCase(),
-                      style: TextStyle(color: color, fontWeight: FontWeight.w800, fontSize: 18),
+                      style: TextStyle(color: c.onSurface, fontWeight: FontWeight.w700, fontSize: 18),
                     ),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
-                    child: Text(due.title, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 16)),
+                    child: Text(due.title, style: TextStyle(color: c.onSurface, fontWeight: FontWeight.w700, fontSize: 16)),
                   ),
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(color: Colors.white.withValues(alpha: .2), borderRadius: BorderRadius.circular(99)),
-                    child: Text(s.label, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 12)),
+                    decoration: BoxDecoration(color: s.color.withValues(alpha: .14), borderRadius: BorderRadius.circular(99)),
+                    child: Text(s.label, style: TextStyle(color: s.color, fontWeight: FontWeight.w700, fontSize: 12)),
                   ),
                 ]),
                 const SizedBox(height: 22),
@@ -84,19 +74,19 @@ class DueScreen extends ConsumerWidget {
                   value: due.amount == 0 ? 1 : paid / due.amount,
                   size: 170,
                   stroke: 14,
-                  color: Colors.white,
-                  track: Colors.white.withValues(alpha: .2),
+                  color: isPaid ? const Color(0xFF22A06B) : (status == DueStatus.overdue ? c.error : c.primary),
+                  track: c.surfaceContainerHighest,
                   child: Column(mainAxisSize: MainAxisSize.min, children: [
                     if (isPaid)
-                      const Icon(Icons.check_rounded, color: Colors.white, size: 56)
+                      const Icon(Icons.check_rounded, color: Color(0xFF22A06B), size: 56)
                     else ...[
                       Text(
                         days < 0 ? '${-days}' : (days == 0 ? 'Today' : '$days'),
-                        style: const TextStyle(color: Colors.white, fontSize: 40, fontWeight: FontWeight.w800, height: 1),
+                        style: TextStyle(color: c.onSurface, fontSize: 40, fontWeight: FontWeight.w700, height: 1),
                       ),
                       if (days != 0)
                         Text(days < 0 ? (days == -1 ? 'day late' : 'days late') : (days == 1 ? 'day left' : 'days left'),
-                            style: const TextStyle(color: Colors.white70, fontSize: 13)),
+                            style: TextStyle(color: c.onSurfaceVariant, fontSize: 13)),
                     ],
                   ]),
                 ),
@@ -104,11 +94,11 @@ class DueScreen extends ConsumerWidget {
                 CountUp(
                   value: isPaid ? due.amount : left,
                   format: money,
-                  style: const TextStyle(color: Colors.white, fontSize: 34, fontWeight: FontWeight.w800, letterSpacing: -1),
+                  style: TextStyle(color: c.onSurface, fontSize: 34, fontWeight: FontWeight.w700, letterSpacing: -1),
                 ),
                 Text(
                   isPaid ? 'Paid in full' : 'due ${DateFormat('EEEE, d MMM yyyy').format(due.dueDate)}',
-                  style: const TextStyle(color: Colors.white70),
+                  style: TextStyle(color: c.onSurfaceVariant),
                 ),
                 if (paid > 0 && !isPaid || due.minimumDue != null) ...[
                   const SizedBox(height: 14),
@@ -188,7 +178,7 @@ class DueScreen extends ConsumerWidget {
 
   Widget _chip(String t) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-        decoration: BoxDecoration(color: Colors.white.withValues(alpha: .18), borderRadius: BorderRadius.circular(99)),
-        child: Text(t, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 12)),
+        decoration: BoxDecoration(color: Colors.grey.withValues(alpha: .15), borderRadius: BorderRadius.circular(99)),
+        child: Text(t, style: const TextStyle( fontWeight: FontWeight.w600, fontSize: 12)),
       );
 }

@@ -5,8 +5,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/models.dart';
 
-const brand = Color(0xFF4F52F5); // indigo from the logo
-const brandViolet = Color(0xFF7C4DFF);
+const brand = Color(0xFF0F766E); // deep teal from the logo
+const brandAccent = Color(0xFF059669); // emerald, the other end of the gradient
+const mint = Color(0xFF34D399);
 
 /// Numbers that line up in columns and don't jump while counting.
 const tabular = [FontFeature.tabularFigures()];
@@ -16,21 +17,26 @@ ThemeData buildTheme(Brightness brightness) {
   final scheme = ColorScheme.fromSeed(
     seedColor: brand,
     brightness: brightness,
-    dynamicSchemeVariant: DynamicSchemeVariant.vibrant,
+    dynamicSchemeVariant: DynamicSchemeVariant.tonalSpot,
   ).copyWith(
-    primary: dark ? const Color(0xFFA5A8FF) : brand,
-    onPrimary: dark ? const Color(0xFF1A1C6B) : Colors.white,
-    primaryContainer: dark ? const Color(0xFF2C2E70) : const Color(0xFFE4E5FF),
-    onPrimaryContainer: dark ? const Color(0xFFE0E1FF) : const Color(0xFF1E2070),
-    secondaryContainer: dark ? const Color(0xFF2A2B3C) : const Color(0xFFE8E8F4),
-    onSecondaryContainer: dark ? const Color(0xFFDCDCEE) : const Color(0xFF26273A),
-    surface: dark ? const Color(0xFF0E0F15) : const Color(0xFFF4F5FA),
-    surfaceContainerLowest: dark ? const Color(0xFF0B0C11) : Colors.white,
-    surfaceContainerLow: dark ? const Color(0xFF181922) : Colors.white,
-    surfaceContainer: dark ? const Color(0xFF1C1D27) : const Color(0xFFF0F1F8),
-    surfaceContainerHigh: dark ? const Color(0xFF23242F) : const Color(0xFFE8E9F3),
-    surfaceContainerHighest: dark ? const Color(0xFF2A2B37) : const Color(0xFFE1E2EE),
-    outlineVariant: dark ? const Color(0xFF2E2F3B) : const Color(0xFFE2E3EC),
+    primary: dark ? const Color(0xFF5EEAD4) : brand,
+    onPrimary: dark ? const Color(0xFF042F2E) : Colors.white,
+    primaryContainer: dark ? const Color(0xFF134E4A) : const Color(0xFFCCFBF1),
+    onPrimaryContainer: dark ? const Color(0xFFCCFBF1) : const Color(0xFF134E4A),
+    secondary: dark ? mint : brandAccent,
+    secondaryContainer: dark ? const Color(0xFF1C2927) : const Color(0xFFE2EEEB),
+    onSecondaryContainer: dark ? const Color(0xFFD5E7E3) : const Color(0xFF1B3330),
+    tertiary: dark ? const Color(0xFFFCA5A5) : const Color(0xFFE5484D),
+    error: dark ? const Color(0xFFFF8A80) : const Color(0xFFE5484D),
+    onSurface: dark ? const Color(0xFFE6EDEB) : const Color(0xFF14201E),
+    onSurfaceVariant: dark ? const Color(0xFF94A3A0) : const Color(0xFF5B6B68),
+    surface: dark ? const Color(0xFF0C1312) : const Color(0xFFF4F7F6),
+    surfaceContainerLowest: dark ? const Color(0xFF080D0C) : Colors.white,
+    surfaceContainerLow: dark ? const Color(0xFF141C1B) : Colors.white,
+    surfaceContainer: dark ? const Color(0xFF18211F) : const Color(0xFFEEF3F2),
+    surfaceContainerHigh: dark ? const Color(0xFF1F2927) : const Color(0xFFE5ECEA),
+    surfaceContainerHighest: dark ? const Color(0xFF26302E) : const Color(0xFFDCE5E3),
+    outlineVariant: dark ? const Color(0xFF2A3533) : const Color(0xFFDDE5E3),
   );
   final base = ThemeData(colorScheme: scheme, useMaterial3: true, brightness: brightness, fontFamily: 'Nunito');
   final text = base.textTheme.apply(bodyColor: scheme.onSurface, displayColor: scheme.onSurface);
@@ -52,17 +58,14 @@ ThemeData buildTheme(Brightness brightness) {
       surfaceTintColor: Colors.transparent,
       scrolledUnderElevation: 0,
       centerTitle: false,
-      titleTextStyle: TextStyle(fontFamily: 'Nunito', fontSize: 28, fontWeight: FontWeight.w800, letterSpacing: -.6, color: scheme.onSurface),
+      titleTextStyle: TextStyle(fontFamily: 'Nunito', fontSize: 24, fontWeight: FontWeight.w700, letterSpacing: -.3, color: scheme.onSurface),
     ),
     cardTheme: CardThemeData(
       elevation: 0,
       margin: EdgeInsets.zero,
       color: scheme.surfaceContainerLow,
       clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(
-        borderRadius: radius,
-        side: BorderSide(color: scheme.outlineVariant.withValues(alpha: dark ? .6 : 1)),
-      ),
+      shape: RoundedRectangleBorder(borderRadius: radius),
     ),
     listTileTheme: const ListTileThemeData(contentPadding: EdgeInsets.symmetric(horizontal: 16)),
     inputDecorationTheme: InputDecorationTheme(
@@ -146,7 +149,9 @@ class ThemeModeNotifier extends Notifier<ThemeMode> {
 final _inr = NumberFormat.currency(locale: 'en_IN', symbol: '₹', decimalDigits: 0);
 final _inrPrecise = NumberFormat.currency(locale: 'en_IN', symbol: '₹', decimalDigits: 2);
 
-String money(double v) => (v - v.roundToDouble()).abs() < 0.005 ? _inr.format(v) : _inrPrecise.format(v);
+/// Whole rupees; paise only for tiny amounts (like ₹0.40 left on an EMI).
+String money(double v) =>
+    v.abs() >= 10 || (v - v.roundToDouble()).abs() < 0.005 ? _inr.format(v.roundToDouble()) : _inrPrecise.format(v);
 String shortDate(DateTime d) => DateFormat('d MMM yyyy').format(d);
 String dayMonth(DateTime d) => DateFormat('d MMM').format(d);
 

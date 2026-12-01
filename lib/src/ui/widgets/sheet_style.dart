@@ -2,19 +2,21 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 /// Stable, distinct colours for categories and activity codes.
+const chartPalette = _palette;
+
 const _palette = [
-  Color(0xFF5C6BC0), // indigo
-  Color(0xFF26A69A), // teal
-  Color(0xFFEF6C00), // orange
-  Color(0xFFAB47BC), // purple
-  Color(0xFF43A047), // green
-  Color(0xFFE53935), // red
-  Color(0xFF1E88E5), // blue
-  Color(0xFFF9A825), // amber
-  Color(0xFF8D6E63), // brown
-  Color(0xFFEC407A), // pink
-  Color(0xFF00ACC1), // cyan
-  Color(0xFF7CB342), // light green
+  Color(0xFF14B8A6), // teal (the brand)
+  Color(0xFFF97066), // coral
+  Color(0xFFF5B841), // amber
+  Color(0xFF60A5FA), // sky
+  Color(0xFFA78BFA), // lavender
+  Color(0xFF84CC16), // lime
+  Color(0xFFF472B6), // pink
+  Color(0xFF22D3EE), // cyan
+  Color(0xFFFB923C), // orange
+  Color(0xFF94A3B8), // slate
+  Color(0xFF4ADE80), // green
+  Color(0xFFC084FC), // purple
 ];
 
 /// Colour for any label; the same text always gets the same colour.

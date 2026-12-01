@@ -32,6 +32,65 @@ Future<LogTarget?> findSpendLog(WidgetRef ref) async {
   return null;
 }
 
+/// For people without a spending sheet: makes "DueTrack Spending" in their
+/// Google Drive, connects it, and returns its name.
+Future<String> createSpendLog(WidgetRef ref) async {
+  final src = ref.read(sheetSourceProvider);
+  if (src is! ApiSheetSource) throw const SheetsException('Sign in with Google to create a sheet.');
+  final id = await src.create(title: 'DueTrack Spending', tab: 'Spending', header: const ['Date', 'Description', 'Category', 'Amount']);
+  final info = await src.info(id);
+  await ref.read(connectedSheetsProvider.notifier).save(info, null);
+  ref.invalidate(spendLogProvider);
+  return info.title;
+}
+
+/// Whether a spending log is connected, as far as is known right now
+/// (false while it is still loading).
+bool hasSpendLog(WidgetRef ref) => ref.read(spendLogProvider).value != null;
+
+/// The spending log, kept loaded for Home. Refreshes when the tab is
+/// re-read after a save.
+final spendLogProvider = FutureProvider<LogTarget?>((ref) async {
+  final sheets = await ref.watch(connectedSheetsProvider.future);
+  bool named(TabInfo t) => RegExp('spend|expense|kharch', caseSensitive: false).hasMatch(t.title);
+  for (final s in sheets) {
+    final info = await ref.watch(spreadsheetInfoProvider(s.id).future);
+    final tabs = [...s.visibleTabs(info.tabs)]..sort((a, b) => (named(b) ? 1 : 0) - (named(a) ? 1 : 0));
+    for (final tab in tabs) {
+      try {
+        final table = await ref.watch(sheetTableProvider((id: s.id, tab: tab.title, gid: tab.gid)).future);
+        if (isLogTable(table)) return (sheetId: s.id, sheetTitle: info.title, tab: tab, table: table);
+      } catch (_) {}
+    }
+  }
+  return null;
+});
+
+/// This month's spending from a log, with last month and the top categories.
+typedef MonthSpend = ({double month, double today, double lastMonth, List<MapEntry<String, double>> top});
+
+MonthSpend monthSpend(SheetTable t, DateTime now) {
+  final last = DateTime(now.year, now.month - 1);
+  final tag = t.tagColumn;
+  var month = 0.0, today = 0.0, prev = 0.0;
+  final byTag = <String, double>{};
+  for (final r in t.rows) {
+    final d = t.dateOf(r);
+    final a = t.amountOf(r);
+    if (d == null || a == null) continue;
+    if (d.year == now.year && d.month == now.month) {
+      month += a;
+      if (d.day == now.day) today += a;
+      final k = tag == null ? '' : r.cell(tag.index).trim();
+      if (k.isNotEmpty) byTag[k] = (byTag[k] ?? 0) + a;
+    } else if (d.year == last.year && d.month == last.month) {
+      prev += a;
+    }
+  }
+  final top = byTag.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
+  return (month: month, today: today, lastMonth: prev, top: top);
+}
+
 /// Writes [cells] into [row] and puts the row's formulas back, the same way
 /// a fill-down would, so totals keep working.
 Future<void> writeRow(WidgetRef ref, String sheetId, TabInfo tab, SheetTable t, int row, Map<int, String> cells) async {

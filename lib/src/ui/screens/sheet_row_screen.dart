@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '../../notifications/reminder_prefs.dart';
 import '../../sheets/sheet_table.dart';
 import '../../sheets/sheets_api.dart';
 import '../../sheets/sheets_store.dart';
@@ -130,7 +131,7 @@ class _RowEditorState extends ConsumerState<_RowEditor> {
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(title, style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
+            Text(title, style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
             Text(
               widget.tab.title,
               style: TextStyle(fontSize: 13, color: Theme.of(context).colorScheme.onSurfaceVariant),
@@ -197,13 +198,13 @@ class _RowEditorState extends ConsumerState<_RowEditor> {
             autofocus: isNew && canWrite,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             inputFormatters: [_numberOnly],
-            style: const TextStyle(fontSize: 34, fontWeight: FontWeight.w800),
+            style: const TextStyle(fontSize: 34, fontWeight: FontWeight.w700),
             decoration: InputDecoration(
               prefixIcon: symbol.isEmpty
                   ? null
                   : Padding(
                       padding: const EdgeInsets.only(left: 18, right: 8),
-                      child: Text(symbol, style: const TextStyle(fontSize: 34, fontWeight: FontWeight.w800)),
+                      child: Text(symbol, style: const TextStyle(fontSize: 34, fontWeight: FontWeight.w700)),
                     ),
               prefixIconConstraints: const BoxConstraints(minWidth: 0, minHeight: 0),
               hintText: '0',
@@ -503,6 +504,7 @@ class _RowEditorState extends ConsumerState<_RowEditor> {
       if (f != null) all[col.index] = f;
     }
     await ref.read(sheetSourceProvider).writeCells(widget.sheetId, widget.tab, row, all);
+    if (cells.values.any((v) => v.trim().isNotEmpty)) await ref.read(lastLoggedProvider.notifier).markToday();
     ref.invalidate(sheetTableProvider((id: widget.sheetId, tab: widget.tab.title, gid: widget.tab.gid)));
   }
 

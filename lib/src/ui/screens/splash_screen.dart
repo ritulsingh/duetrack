@@ -7,9 +7,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../notifications/notification_service.dart';
 import '../../sheets/google_auth.dart';
 
-const brandA = Color(0xFF3D5AFE);
-const brandB = Color(0xFF7C4DFF);
-const brandInk = Color(0xFF283593);
+const brandA = Color(0xFF0F766E);
+const brandB = Color(0xFF059669);
+const brandInk = Color(0xFF134E4A);
 
 /// Set once the user has signed in or chosen "Skip" on the welcome screen.
 const onboardedKey = 'duetrack.onboarded';
@@ -124,7 +124,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen> with SingleTickerPr
     // the gradient fades in and the logo grows, so there is no visible jump.
     final bg = CurvedAnimation(parent: _a, curve: const Interval(0, .5, curve: Curves.easeOut));
     return Scaffold(
-      backgroundColor: const Color(0xFF4F52F5),
+      backgroundColor: const Color(0xFF0F766E),
       body: AnimatedBuilder(
         animation: bg,
         builder: (_, child) => Stack(fit: StackFit.expand, children: [
@@ -144,7 +144,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen> with SingleTickerPr
               child: SlideTransition(
                 position: Tween(begin: const Offset(0, .4), end: Offset.zero).animate(text),
                 child: const Column(children: [
-                  Text('DueTrack', style: TextStyle(color: Colors.white, fontSize: 34, fontWeight: FontWeight.w800, letterSpacing: -.5)),
+                  Text('DueTrack', style: TextStyle(color: Colors.white, fontSize: 34, fontWeight: FontWeight.w700, letterSpacing: -.5)),
                   SizedBox(height: 6),
                   Text('Loans, EMIs and spending in one place',
                       style: TextStyle(color: Color(0xDDFFFFFF), fontSize: 15, fontWeight: FontWeight.w500)),

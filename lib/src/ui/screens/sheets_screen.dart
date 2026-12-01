@@ -16,14 +16,12 @@ class SheetsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final sheets = ref.watch(connectedSheetsProvider);
     return Scaffold(
-      appBar: AppBar(title: const Text('Sheets')),
-
-      floatingActionButtonLocation: const AboveBarFab(),
-      floatingActionButton: FloatingActionButton.extended(
-        heroTag: null,
-        onPressed: () => _connect(context, ref),
-        icon: const Icon(Icons.add_link),
-        label: const Text('Connect sheet'),
+      appBar: AppBar(
+        title: const Text('Sheets'),
+        actions: [
+          IconButton(tooltip: 'Connect a sheet', icon: const Icon(Icons.add_link_rounded), onPressed: () => _connect(context, ref)),
+          const SizedBox(width: 8),
+        ],
       ),
       body: ListView(padding: const EdgeInsets.fromLTRB(16, 0, 16, 170), children: [
         const _AccountCard(),
@@ -36,7 +34,7 @@ class SheetsScreen extends ConsumerWidget {
                   const EmptyState(
                     icon: Icons.table_chart_outlined,
                     title: 'No sheets connected',
-                    message: 'Tap "Connect sheet" and paste a Google Sheets link to add and edit rows from your phone.',
+                    message: 'Tap the link icon at the top and paste a Google Sheets link.',
                   ),
                 ]
               : [for (final (i, s) in list.indexed) FadeSlideIn(index: i, child: Pressable(child: _SheetCard(sheet: s)))],

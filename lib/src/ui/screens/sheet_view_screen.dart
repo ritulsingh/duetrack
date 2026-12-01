@@ -302,17 +302,13 @@ class _RecordChartState extends State<_RecordChart> {
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.fromLTRB(18, 16, 18, 10),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(24),
-        gradient: const LinearGradient(colors: [brand, brandViolet], begin: Alignment.topLeft, end: Alignment.bottomRight),
-        boxShadow: [BoxShadow(color: brand.withValues(alpha: .3), blurRadius: 20, offset: const Offset(0, 8))],
-      ),
+      decoration: BoxDecoration(color: c.surfaceContainerLow, borderRadius: BorderRadius.circular(20)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('${widget.head.header} · ${rows[sel].cell(widget.title.index)}', style: const TextStyle(color: Colors.white70, fontSize: 13)),
+        Text('${widget.head.header} · ${rows[sel].cell(widget.title.index)}', style: TextStyle(color: c.onSurfaceVariant, fontSize: 13)),
         CountUp(
           value: vals[sel],
           format: (v) => formatAmount(v.roundToDouble(), widget.symbol),
-          style: const TextStyle(color: Colors.white, fontSize: 30, fontWeight: FontWeight.w800),
+          style: TextStyle(color: c.onSurface, fontSize: 30, fontWeight: FontWeight.w700),
         ),
         const SizedBox(height: 12),
         SizedBox(
@@ -339,7 +335,7 @@ class _RecordChartState extends State<_RecordChart> {
                     getTitlesWidget: (v, _) => Padding(
                       padding: const EdgeInsets.only(top: 6),
                       child: Text(label(rows[v.toInt()]),
-                          style: TextStyle(color: v.toInt() == sel ? Colors.white : Colors.white60, fontSize: 10, fontWeight: FontWeight.w700)),
+                          style: TextStyle(color: v.toInt() == sel ? c.primary : c.onSurfaceVariant, fontSize: 10, fontWeight: FontWeight.w700)),
                     ),
                   ),
                 ),
@@ -351,7 +347,7 @@ class _RecordChartState extends State<_RecordChart> {
                       toY: vals[i],
                       width: rows.length > 8 ? 14 : 22,
                       borderRadius: BorderRadius.circular(6),
-                      color: i == sel ? Colors.white : Colors.white.withValues(alpha: .35),
+                      color: i == sel ? c.primary : c.primary.withValues(alpha: .25),
                     ),
                   ]),
               ],
@@ -359,7 +355,7 @@ class _RecordChartState extends State<_RecordChart> {
             duration: Motion.medium,
           ),
         ),
-        Text('Tap a bar to see that row', style: TextStyle(color: c.onPrimary.withValues(alpha: .6), fontSize: 11)),
+        Text('Tap a bar to see that row', style: TextStyle(color: c.onSurfaceVariant, fontSize: 11)),
       ]),
     );
   }
@@ -394,10 +390,10 @@ class _RecordCard extends StatelessWidget {
             Row(children: [
               Container(width: 4, height: 34, decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(4))),
               const SizedBox(width: 12),
-              Expanded(child: Text(name, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17))),
+              Expanded(child: Text(name, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 17))),
               if (head != null && !_Records._blank(row.cell(head!.index)))
                 Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                  Text(row.cell(head!.index), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18, fontFeatures: tabular)),
+                  Text(row.cell(head!.index), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 18, fontFeatures: tabular)),
                   Text(head!.header, style: TextStyle(color: c.onSurfaceVariant, fontSize: 11)),
                 ]),
             ]),
@@ -456,15 +452,15 @@ class _Entries extends StatelessWidget {
       }
       for (final e in groups.entries.where((e) => e.key != null)) {
         items.add(_DayHeader(e.key!, e.value.map(t.amountOf).whereType<double>().fold(0.0, (a, b) => a + b)));
-        items.addAll(e.value);
+        items.add(e.value);
       }
       final other = groups[null];
       if (other != null && other.isNotEmpty) {
         items.add(const _DayHeader(null, 0));
-        items.addAll(other);
+        items.add(other);
       }
     } else {
-      items.addAll(rows);
+      items.add(rows);
     }
     if (rows.isEmpty) {
       return ListView(
@@ -472,18 +468,19 @@ class _Entries extends StatelessWidget {
       );
     }
     return ListView.builder(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 100),
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 110),
       itemCount: items.length,
       itemBuilder: (context, i) {
         final it = items[i];
         if (it is _Summary) return FadeSlideIn(child: _SummaryCard(table: t, symbol: symbol));
         if (it is _Trend) return FadeSlideIn(index: 1, child: _TrendCard(table: t, symbol: symbol));
         if (it is _DayHeader) return _dayHeader(context, it, symbol);
+        final group = it as List<SheetRow>;
         return FadeSlideIn(
           index: i,
-          child: Pressable(
-            child: _EntryTile(table: t, row: it as SheetRow, symbol: symbol, onTap: () => onOpen(it)),
-          ),
+          child: GroupCard(children: [
+            for (final r in group) _EntryTile(table: t, row: r, symbol: symbol, onTap: () => onOpen(r)),
+          ]),
         );
       },
     );
@@ -600,12 +597,12 @@ class _TrendCard extends StatelessWidget {
                       spots: [for (var i = 0; i < 6; i++) FlSpot(i.toDouble(), totals[i])],
                       isCurved: true,
                       preventCurveOverShooting: true,
-                      gradient: const LinearGradient(colors: [brand, brandViolet]),
+                      gradient: const LinearGradient(colors: [brand, brandAccent]),
                       barWidth: 3.5,
                       isStrokeCapRound: true,
                       dotData: FlDotData(
                         getDotPainter: (_, _, _, _) =>
-                            FlDotCirclePainter(radius: 4, color: brandViolet, strokeWidth: 2, strokeColor: c.surface),
+                            FlDotCirclePainter(radius: 4, color: brandAccent, strokeWidth: 2, strokeColor: c.surface),
                       ),
                       belowBarData: BarAreaData(
                         show: true,
@@ -643,7 +640,7 @@ class _SummaryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const fg = Colors.white;
+    final fg = Theme.of(context).colorScheme.onSurface;
     final now = DateTime.now();
     final last = DateTime(now.year, now.month - 1);
     final tag = table.tagColumn;
@@ -680,7 +677,7 @@ class _SummaryCard extends StatelessWidget {
             child: Text(
               formatAmount(v.roundToDouble(), symbol),
               maxLines: 1,
-              style: TextStyle(color: fg, fontWeight: FontWeight.w800, fontSize: 20),
+              style: TextStyle(color: fg, fontWeight: FontWeight.w700, fontSize: 20),
             ),
           ),
         ],
@@ -692,7 +689,7 @@ class _SummaryCard extends StatelessWidget {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(24),
-        gradient: const LinearGradient(colors: [brand, brandViolet], begin: Alignment.topLeft, end: Alignment.bottomRight),
+        gradient: const LinearGradient(colors: [brand, brandAccent], begin: Alignment.topLeft, end: Alignment.bottomRight),
         boxShadow: [BoxShadow(color: brand.withValues(alpha: .3), blurRadius: 20, offset: const Offset(0, 8))],
       ),
       child: Column(
@@ -783,9 +780,10 @@ class _EntryTile extends StatelessWidget {
           if (col.choices.isNotEmpty || row.cell(col.index).length <= 24) row.cell(col.index),
     ].take(3).join(' · ');
     final amount = t.amountOf(row);
-    final color = colorFor(tagText.isEmpty ? title : tagText);
+    final color = c.onSurfaceVariant;
     return Card(
-      margin: const EdgeInsets.only(bottom: 8),
+      margin: EdgeInsets.zero,
+      color: Colors.transparent,
       child: InkWell(
         borderRadius: BorderRadius.circular(20),
         onTap: onTap,
@@ -797,12 +795,12 @@ class _EntryTile extends StatelessWidget {
                 width: 40,
                 height: 40,
                 alignment: Alignment.center,
-                decoration: BoxDecoration(color: color.withValues(alpha: .18), borderRadius: BorderRadius.circular(12)),
+                decoration: BoxDecoration(color: c.surfaceContainerHigh, shape: BoxShape.circle),
                 child: categoryIcon(tagText) != null
                     ? Icon(categoryIcon(tagText), color: color, size: 20)
                     : Text(
                         (tagText.isNotEmpty ? tagText : title).characters.firstOrNull?.toUpperCase() ?? '•',
-                        style: TextStyle(color: color, fontWeight: FontWeight.w800),
+                        style: TextStyle(color: color, fontWeight: FontWeight.w700),
                       ),
               ),
               const SizedBox(width: 12),
@@ -828,7 +826,7 @@ class _EntryTile extends StatelessWidget {
               ),
               if (amount != null) ...[
                 const SizedBox(width: 8),
-                Text(formatAmount(amount, symbol), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                Text(formatAmount(amount, symbol), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
               ],
             ],
           ),

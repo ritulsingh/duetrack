@@ -7,9 +7,9 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-const _c1 = Color(0xFF3D5AFE); // indigo
-const _c2 = Color(0xFF7C4DFF); // violet
-const _ink = Color(0xFF283593); // dark indigo for the check
+const _c1 = Color(0xFF0F766E); // deep teal
+const _c2 = Color(0xFF059669); // emerald
+const _ink = Color(0xFF134E4A); // dark teal for the check
 
 /// Calendar-with-check glyph drawn inside [box].
 void _glyph(Canvas c, Rect box, {Color fill = Colors.white, Color mark = _ink}) {

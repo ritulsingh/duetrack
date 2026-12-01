@@ -19,7 +19,7 @@ class SettingsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final mode = ref.watch(themeModeProvider);
     return Scaffold(
-      appBar: AppBar(title: const Text('Settings')),
+      appBar: AppBar(title: const Text('Profile')),
       body: LedgerView(builder: (context, ledger) {
         return ListView(padding: const EdgeInsets.fromLTRB(16, 0, 16, 170), children: [
           const SectionHeader('Account & backup'),

@@ -25,11 +25,11 @@ final router = GoRouter(
       branches: [
         StatefulShellBranch(routes: [GoRoute(path: '/', builder: (_, _) => const HomeScreen())]),
         StatefulShellBranch(routes: [GoRoute(path: '/accounts', builder: (_, _) => const AccountsScreen())]),
-        StatefulShellBranch(routes: [GoRoute(path: '/calendar', builder: (_, _) => const CalendarScreen())]),
         StatefulShellBranch(routes: [GoRoute(path: '/sheets', builder: (_, _) => const SheetsScreen())]),
         StatefulShellBranch(routes: [GoRoute(path: '/settings', builder: (_, _) => const SettingsScreen())]),
       ],
     ),
+    GoRoute(path: '/calendar', builder: (_, _) => const CalendarScreen()),
     GoRoute(path: '/splash', builder: (_, _) => const SplashScreen()),
     GoRoute(path: '/welcome', builder: (_, _) => const WelcomeScreen()),
     GoRoute(path: '/quick-add', builder: (_, _) => const QuickAddScreen()),
@@ -59,115 +59,134 @@ class _Shell extends StatelessWidget {
   static const _items = [
     (Icons.home_outlined, Icons.home_rounded, 'Home'),
     (Icons.account_balance_wallet_outlined, Icons.account_balance_wallet_rounded, 'Loans'),
-    (Icons.calendar_month_outlined, Icons.calendar_month_rounded, 'Calendar'),
     (Icons.grid_view_outlined, Icons.grid_view_rounded, 'Sheets'),
-    (Icons.settings_outlined, Icons.settings_rounded, 'Settings'),
+    (Icons.person_outline_rounded, Icons.person_rounded, 'Profile'),
   ];
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      extendBody: true, // content scrolls under the floating bar
+      extendBody: true,
       body: shell,
-      bottomNavigationBar: _GlassBar(
+      bottomNavigationBar: _TabBar(
         index: shell.currentIndex,
         onTap: (i) {
           HapticFeedback.selectionClick();
           shell.goBranch(i, initialLocation: i == shell.currentIndex);
         },
+        onAdd: () => showAddMenu(context),
       ),
     );
   }
 }
 
-/// A floating, frosted tab bar. The selected tab grows into a pill with its
-/// label; the others show just their icon.
-class _GlassBar extends StatelessWidget {
+/// The centre + menu: the two things you add most.
+Future<void> showAddMenu(BuildContext context) {
+  HapticFeedback.lightImpact();
+  return showModalBottomSheet(
+    context: context,
+    useRootNavigator: true,
+    builder: (c) {
+      final cs = Theme.of(c).colorScheme;
+      Widget item(IconData icon, String title, String sub, String route) => ListTile(
+            contentPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 4),
+            leading: CircleAvatar(
+              radius: 22,
+              backgroundColor: cs.primary.withValues(alpha: .12),
+              child: Icon(icon, color: cs.primary),
+            ),
+            title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
+            subtitle: Text(sub),
+            onTap: () {
+              Navigator.pop(c);
+              router.push(route);
+            },
+          );
+      return SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            item(Icons.receipt_long_outlined, 'Expense', 'Add to your spending sheet', '/quick-add'),
+            item(Icons.account_balance_outlined, 'Loan or card', 'Track an EMI, card bill or short loan', '/entry'),
+          ]),
+        ),
+      );
+    },
+  );
+}
+
+/// Floating bar: four labelled tabs with a round + in the middle.
+class _TabBar extends StatelessWidget {
   final int index;
   final ValueChanged<int> onTap;
-  const _GlassBar({required this.index, required this.onTap});
+  final VoidCallback onAdd;
+  const _TabBar({required this.index, required this.onTap, required this.onAdd});
 
   @override
   Widget build(BuildContext context) {
     final c = Theme.of(context).colorScheme;
     final dark = Theme.of(context).brightness == Brightness.dark;
-    return SafeArea(
-      minimum: const EdgeInsets.fromLTRB(14, 0, 14, 10),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(30),
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
-          child: Container(
-            height: 66,
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            decoration: BoxDecoration(
-              color: (dark ? const Color(0xFF1C1D27) : Colors.white).withValues(alpha: dark ? .72 : .8),
-              borderRadius: BorderRadius.circular(30),
-              border: Border.all(color: (dark ? Colors.white : Colors.black).withValues(alpha: .08)),
-            ),
-            child: Row(children: [
-              for (var i = 0; i < _Shell._items.length; i++)
-                Expanded(
-                  flex: i == index ? 2 : 1,
-                  child: _BarItem(
-                    icon: i == index ? _Shell._items[i].$2 : _Shell._items[i].$1,
-                    label: _Shell._items[i].$3,
-                    selected: i == index,
-                    color: c.primary,
-                    idle: c.onSurfaceVariant,
-                    onTap: () => onTap(i),
-                  ),
-                ),
+    Widget tab(int i) {
+      final selected = i == index;
+      final it = _Shell._items[i];
+      final color = selected ? c.primary : c.onSurfaceVariant;
+      return Expanded(
+        child: Semantics(
+          button: true,
+          selected: selected,
+          label: it.$3,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => onTap(i),
+            child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+              AnimatedScale(
+                scale: selected ? 1.08 : 1,
+                duration: const Duration(milliseconds: 220),
+                child: Icon(selected ? it.$2 : it.$1, color: color, size: 24),
+              ),
+              const SizedBox(height: 3),
+              Text(it.$3,
+                  style: TextStyle(fontSize: 11, color: color, fontWeight: selected ? FontWeight.w700 : FontWeight.w500)),
             ]),
           ),
         ),
-      ),
-    );
-  }
-}
+      );
+    }
 
-class _BarItem extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final bool selected;
-  final Color color, idle;
-  final VoidCallback onTap;
-  const _BarItem({required this.icon, required this.label, required this.selected, required this.color, required this.idle, required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      selected: selected,
-      label: label,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
-        child: Center(
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 280),
-            curve: Curves.easeOutCubic,
-            padding: EdgeInsets.symmetric(horizontal: selected ? 14 : 8, vertical: 10),
+    return SafeArea(
+      minimum: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(28),
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+          child: Container(
+            height: 66,
             decoration: BoxDecoration(
-              color: selected ? color.withValues(alpha: .16) : Colors.transparent,
-              borderRadius: BorderRadius.circular(99),
+              color: (dark ? const Color(0xFF172120) : Colors.white).withValues(alpha: .88),
+              borderRadius: BorderRadius.circular(28),
+              border: Border.all(color: c.outlineVariant.withValues(alpha: .5)),
             ),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              AnimatedScale(
-                scale: selected ? 1.1 : 1,
-                duration: const Duration(milliseconds: 280),
-                child: Icon(icon, color: selected ? color : idle, size: 24),
+            child: Row(children: [
+              tab(0),
+              tab(1),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                child: Semantics(
+                  button: true,
+                  label: 'Add',
+                  child: GestureDetector(
+                    onTap: onAdd,
+                    child: Container(
+                      width: 48,
+                      height: 48,
+                      decoration: BoxDecoration(color: c.primary, borderRadius: BorderRadius.circular(16)),
+                      child: Icon(Icons.add_rounded, color: c.onPrimary, size: 28),
+                    ),
+                  ),
+                ),
               ),
-              AnimatedSize(
-                duration: const Duration(milliseconds: 280),
-                curve: Curves.easeOutCubic,
-                child: selected
-                    ? Padding(
-                        padding: const EdgeInsets.only(left: 6),
-                        child: Text(label, maxLines: 1, style: TextStyle(color: color, fontWeight: FontWeight.w700, fontSize: 13)),
-                      )
-                    : const SizedBox.shrink(),
-              ),
+              tab(2),
+              tab(3),
             ]),
           ),
         ),

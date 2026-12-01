@@ -82,6 +82,40 @@ class ApiSheetSource implements SheetSource {
     throw const SheetsException('Sign in again to continue.');
   }
 
+  /// Makes a new spreadsheet in the user's Drive with one tab and a bold,
+  /// frozen header row. Returns its id.
+  Future<String> create({required String title, required String tab, required List<String> header}) async {
+    final j = await _send('POST', Uri.parse(_base), body: {
+      'properties': {'title': title},
+      'sheets': [
+        {
+          'properties': {
+            'title': tab,
+            'gridProperties': {'frozenRowCount': 1},
+          },
+          'data': [
+            {
+              'startRow': 0,
+              'startColumn': 0,
+              'rowData': [
+                {
+                  'values': [
+                    for (final h in header)
+                      {
+                        'userEnteredValue': {'stringValue': h},
+                        'userEnteredFormat': {'textFormat': {'bold': true}},
+                      },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    });
+    return j['spreadsheetId'] as String;
+  }
+
   @override
   Future<SpreadsheetInfo> info(String id) async {
     final j = await _send('GET', Uri.parse('$_base/$id?fields=properties.title,sheets.properties(sheetId,title,hidden)'));

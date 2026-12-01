@@ -4,8 +4,8 @@ import 'package:go_router/go_router.dart';
 
 import '../../sheets/google_auth.dart';
 import '../../sheets/spend_log.dart';
-import '../widgets/common.dart';
 import '../widgets/motion.dart';
+import '../widgets/spend_setup.dart';
 
 /// Opens the "new expense" form of your spending log in one step.
 class QuickAddScreen extends ConsumerStatefulWidget {
@@ -47,14 +47,24 @@ class _QuickAddScreenState extends ConsumerState<QuickAddScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // A sheet was just created or signed in from the card below: try again.
+    ref.listen(spendLogProvider, (_, next) {
+      if (_problem != null && next.value != null) {
+        setState(() => _problem = null);
+        _go();
+      }
+    });
+    ref.listen(googleAuthProvider.select((a) => a.signedIn), (_, signedIn) {
+      if (signedIn && _problem != null) {
+        setState(() => _problem = null);
+        _go();
+      }
+    });
     return Scaffold(
       appBar: AppBar(title: const Text('Add expense')),
       body: _problem == null
           ? const SkeletonList(rows: 5, header: false)
-          : Column(children: [
-              EmptyState(icon: Icons.receipt_long_outlined, title: 'Can\'t add yet', message: _problem),
-              FilledButton(onPressed: () => context.go('/sheets'), child: const Text('Open Sheets')),
-            ]),
+          : ListView(padding: const EdgeInsets.all(16), children: const [SpendSetupCard()]),
     );
   }
 }
