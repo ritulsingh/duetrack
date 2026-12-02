@@ -1,10 +1,12 @@
 import 'dart:convert';
 
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'google_auth.dart';
 import 'sheet_table.dart';
+import 'sheet_cache.dart';
 import 'sheets_api.dart';
 
 class ConnectedSheet {
@@ -32,11 +34,26 @@ class ConnectedSheet {
 }
 
 /// Signed in → Sheets API (read + write). Otherwise → public read-only.
+/// Either way, wrapped so sheets still open offline from saved data and
+/// entries made offline are written when the connection is back.
 final sheetSourceProvider = Provider<SheetSource>((ref) {
   final auth = ref.watch(googleAuthProvider);
-  if (!auth.signedIn) return PublicSheetSource();
   final notifier = ref.read(googleAuthProvider.notifier);
-  return ApiSheetSource(token: notifier.accessToken, onUnauthorized: notifier.clearToken);
+  final SheetSource inner =
+      auth.signedIn ? ApiSheetSource(token: notifier.accessToken, onUnauthorized: notifier.clearToken) : PublicSheetSource();
+  final sync = ref.read(sheetSyncProvider.notifier);
+  final src = CachingSheetSource(
+    inner,
+    onOffline: sync.setOffline,
+    onPending: sync.setPending,
+    // Rebuilding the source reloads every open tab with the synced entries.
+    onSynced: ref.invalidateSelf,
+  );
+  Future.microtask(src.flush);
+  // Try again whenever the app comes back to the front.
+  final life = AppLifecycleListener(onResume: src.flush);
+  ref.onDispose(life.dispose);
+  return src;
 });
 
 final connectedSheetsProvider =

@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'sheet_cache.dart';
 import 'sheet_table.dart';
 import 'sheets_api.dart';
 import 'sheets_store.dart';
@@ -35,7 +36,8 @@ Future<LogTarget?> findSpendLog(WidgetRef ref) async {
 /// For people without a spending sheet: makes "DueTrack Spending" in their
 /// Google Drive, connects it, and returns its name.
 Future<String> createSpendLog(WidgetRef ref) async {
-  final src = ref.read(sheetSourceProvider);
+  final wrapped = ref.read(sheetSourceProvider);
+  final src = wrapped is CachingSheetSource ? wrapped.inner : wrapped;
   if (src is! ApiSheetSource) throw const SheetsException('Sign in with Google to create a sheet.');
   final id = await src.create(title: 'DueTrack Spending', tab: 'Spending', header: const ['Date', 'Description', 'Category', 'Amount']);
   final info = await src.info(id);

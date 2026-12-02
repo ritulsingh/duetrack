@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
+import 'screens/spending_screen.dart';
 import 'screens/accounts_screen.dart';
 import 'screens/calendar_screen.dart';
 import 'screens/due_screen.dart';
@@ -30,6 +31,7 @@ final router = GoRouter(
       ],
     ),
     GoRoute(path: '/calendar', builder: (_, _) => const CalendarScreen()),
+    GoRoute(path: '/spending', builder: (_, _) => const SpendingScreen()),
     GoRoute(path: '/splash', builder: (_, _) => const SplashScreen()),
     GoRoute(path: '/welcome', builder: (_, _) => const WelcomeScreen()),
     GoRoute(path: '/quick-add', builder: (_, _) => const QuickAddScreen()),

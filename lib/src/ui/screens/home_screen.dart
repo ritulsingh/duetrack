@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../data/models.dart';
+import '../../sheets/budget.dart';
 import '../../sheets/google_auth.dart';
 import '../../sheets/spend_log.dart';
 import '../theme.dart';
@@ -12,6 +13,8 @@ import '../widgets/common.dart';
 import '../widgets/motion.dart';
 import '../widgets/sheet_style.dart';
 import '../widgets/spend_setup.dart';
+import '../widgets/sync_banner.dart';
+import '../widgets/loan_wallet.dart';
 
 /// Home, in three calm blocks: this month, what's next, and every loan.
 class HomeScreen extends ConsumerWidget {
@@ -44,8 +47,8 @@ class HomeScreen extends ConsumerWidget {
         ],
       ),
       body: LedgerView(builder: (context, ledger) {
-        final next = ledger.openDues.take(3).toList();
         return ListView(padding: const EdgeInsets.fromLTRB(16, 0, 16, 120), children: [
+          const SyncBanner(),
           FadeSlideIn(child: _Hero(ledger: ledger)),
           if (ledger.accounts.isEmpty)
             const Padding(
@@ -58,18 +61,8 @@ class HomeScreen extends ConsumerWidget {
             )
           else ...[
             const _Spending(),
-            SectionHeader('Next up', trailing: _link('Calendar', () => context.push('/calendar'))),
-            if (next.isEmpty)
-              const EmptyState(icon: Icons.celebration_outlined, title: 'All paid up', message: 'Nothing left to pay.')
-            else
-              FadeSlideIn(
-                index: 1,
-                child: GroupCard(children: [
-                  for (final (i, d) in next.indexed) DueTile(ledger: ledger, due: d, showPay: true, flat: true, index: i),
-                ]),
-              ),
-            SectionHeader('Your loans', trailing: _link('See all', () => context.go('/accounts'))),
-            FadeSlideIn(index: 2, child: _Loans(ledger: ledger)),
+            SectionHeader('Your loans', trailing: _link('Calendar', () => context.push('/calendar'))),
+            FadeSlideIn(index: 2, child: LoanWallet(ledger: ledger)),
           ],
         ]);
       }),
@@ -167,57 +160,8 @@ class _Hero extends StatelessWidget {
   }
 }
 
-/// One quiet line per loan: name, what's left, and a bar for how far along.
-class _Loans extends StatelessWidget {
-  final Ledger ledger;
-  const _Loans({required this.ledger});
-
-  @override
-  Widget build(BuildContext context) {
-    final c = Theme.of(context).colorScheme;
-    final colors = lenderColors(ledger);
-    final rows = [
-      for (final a in ledger.accounts)
-        if (ledger.outstandingFor(a.id) > 0.5) a,
-    ]..sort((a, b) => ledger.outstandingFor(b.id).compareTo(ledger.outstandingFor(a.id)));
-    if (rows.isEmpty) {
-      return const Card(child: Padding(padding: EdgeInsets.all(20), child: Center(child: Text('Every loan is paid off'))));
-    }
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 6),
-        child: Column(children: [
-          for (final a in rows)
-            InkWell(
-              onTap: () => context.push('/account/${a.id}'),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(18, 12, 18, 12),
-                child: Builder(builder: (context) {
-                  final dues = ledger.duesFor(a.id).where((d) => d.title != 'Paid before DueTrack').toList();
-                  final done = dues.isEmpty ? 0.0 : dues.where(ledger.isPaid).length / dues.length;
-                  return Column(children: [
-                    Row(children: [
-                      Expanded(
-                        child: Text(a.name,
-                            maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
-                      ),
-                      Text(money(ledger.outstandingFor(a.id).roundToDouble()),
-                          style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, fontFeatures: tabular)),
-                    ]),
-                    const SizedBox(height: 8),
-                    AnimatedBar(value: done, height: 4, color: colors[a.id], background: c.onSurface.withValues(alpha: .08)),
-                  ]);
-                }),
-              ),
-            ),
-        ]),
-      ),
-    );
-  }
-}
-
-/// This month's spending from your sheet, with a quick way to add more.
-/// Shows nothing until a spending log is connected.
+/// This month's spending from your sheet, against your limit if you set
+/// one. Tap for the full breakdown.
 class _Spending extends ConsumerWidget {
   const _Spending();
 
@@ -233,12 +177,34 @@ class _Spending extends ConsumerWidget {
     final c = Theme.of(context).colorScheme;
     final now = DateTime.now();
     final s = monthSpend(log.table, now);
-    final total = s.top.fold(0.0, (a, e) => a + e.value);
+    final budget = ref.watch(budgetProvider);
+    if (budget != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => warnIfOverBudget(s.month, budget, now));
+    }
     final top = s.top.take(3).toList();
     final hint = [
-      if (s.today > 0) '${money(s.today.roundToDouble())} today',
-      if (s.lastMonth > 0) '${money(s.lastMonth.roundToDouble())} last month',
+      if (s.today > 0) '${money(s.today)} today',
+      if (s.lastMonth > 0) '${money(s.lastMonth)} last month',
     ].join(' · ');
+
+    Widget budgetBar(double b) {
+      final level = budgetLevel(s.month, b);
+      final tone = switch (level) { 100 => c.error, 80 => const Color(0xFFE8890C), _ => c.primary };
+      final left = b - s.month;
+      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        AnimatedBar(value: (s.month / b).clamp(0.0, 1.0), height: 8, color: tone, background: c.onSurface.withValues(alpha: .08)),
+        const SizedBox(height: 6),
+        Row(children: [
+          Text(left >= 0 ? '${money(left)} left of ${money(b)}' : '${money(-left)} over your ${money(b)} limit',
+              style: TextStyle(color: level == 0 ? c.onSurfaceVariant : tone, fontSize: 12, fontWeight: FontWeight.w600)),
+          const Spacer(),
+          GestureDetector(
+            onTap: () => editBudget(context, ref),
+            child: Text('Change', style: TextStyle(color: c.primary, fontSize: 12, fontWeight: FontWeight.w600)),
+          ),
+        ]),
+      ]);
+    }
 
     return FadeSlideIn(
       index: 1,
@@ -246,7 +212,7 @@ class _Spending extends ConsumerWidget {
         margin: const EdgeInsets.only(top: 12),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
-          onTap: () => context.push('/sheet/${log.sheetId}?tab=${log.tab.gid}'),
+          onTap: () => context.push('/spending'),
           child: Padding(
             padding: const EdgeInsets.fromLTRB(18, 16, 14, 16),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -255,8 +221,7 @@ class _Spending extends ConsumerWidget {
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text('Spent in ${DateFormat('MMMM').format(now)}', style: TextStyle(color: c.onSurfaceVariant, fontSize: 13)),
                     const SizedBox(height: 2),
-                    Text(money(s.month.roundToDouble()),
-                        style: TextStyle(fontWeight: FontWeight.w700, fontSize: 24, fontFeatures: tabular)),
+                    Text(money(s.month), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 24, fontFeatures: tabular)),
                     if (hint.isNotEmpty) Text(hint, style: TextStyle(color: c.onSurfaceVariant, fontSize: 12)),
                   ]),
                 ),
@@ -267,30 +232,26 @@ class _Spending extends ConsumerWidget {
                   label: const Text('Add'),
                 ),
               ]),
-              if (top.isNotEmpty && total > 0) ...[
-                const SizedBox(height: 14),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(99),
-                  child: SizedBox(
-                    height: 6,
-                    child: Row(children: [
-                      for (final (i, e) in top.indexed)
-                        Expanded(flex: (e.value / total * 1000).round().clamp(1, 1000), child: Container(color: chartPalette[i])),
-                      if (s.top.length > 3)
-                        Expanded(
-                          flex: ((total - top.fold(0.0, (a, e) => a + e.value)) / total * 1000).round().clamp(1, 1000),
-                          child: Container(color: c.onSurface.withValues(alpha: .12)),
-                        ),
-                    ]),
-                  ),
+              const SizedBox(height: 14),
+              if (budget != null)
+                budgetBar(budget)
+              else
+                GestureDetector(
+                  onTap: () => editBudget(context, ref),
+                  child: Row(children: [
+                    Icon(Icons.flag_outlined, size: 16, color: c.primary),
+                    const SizedBox(width: 6),
+                    Text('Set a monthly limit', style: TextStyle(color: c.primary, fontSize: 13, fontWeight: FontWeight.w600)),
+                  ]),
                 ),
-                const SizedBox(height: 10),
+              if (top.isNotEmpty) ...[
+                const SizedBox(height: 12),
                 Wrap(spacing: 14, runSpacing: 6, children: [
                   for (final (i, e) in top.indexed)
                     Row(mainAxisSize: MainAxisSize.min, children: [
                       Container(width: 8, height: 8, decoration: BoxDecoration(color: chartPalette[i], shape: BoxShape.circle)),
                       const SizedBox(width: 6),
-                      Text('${e.key} ${money(e.value.roundToDouble())}', style: TextStyle(color: c.onSurfaceVariant, fontSize: 12)),
+                      Text('${e.key} ${money(e.value)}', style: TextStyle(color: c.onSurfaceVariant, fontSize: 12)),
                     ]),
                 ]),
               ],
@@ -300,4 +261,32 @@ class _Spending extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// Asks for the monthly spending limit. An empty box removes it.
+Future<void> editBudget(BuildContext context, WidgetRef ref) async {
+  final current = ref.read(budgetProvider);
+  final ctrl = TextEditingController(text: current == null ? '' : current.round().toString());
+  final v = await showDialog<String>(
+    context: context,
+    builder: (c) => AlertDialog(
+      title: const Text('Monthly spending limit'),
+      content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('You get a reminder at 80% and when you go over. Leave empty for no limit.'),
+        const SizedBox(height: 14),
+        TextField(
+          controller: ctrl,
+          autofocus: true,
+          keyboardType: TextInputType.number,
+          decoration: const InputDecoration(prefixText: '₹ ', hintText: '40000'),
+        ),
+      ]),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(c), child: const Text('Cancel')),
+        TextButton(onPressed: () => Navigator.pop(c, ctrl.text), child: const Text('Save')),
+      ],
+    ),
+  );
+  if (v == null) return;
+  await ref.read(budgetProvider.notifier).set(double.tryParse(v.replaceAll(RegExp(r'[^0-9.]'), '')));
 }

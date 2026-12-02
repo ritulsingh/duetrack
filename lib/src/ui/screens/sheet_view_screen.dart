@@ -11,6 +11,7 @@ import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/motion.dart';
 import '../widgets/sheet_style.dart';
+import '../widgets/sync_banner.dart';
 import '../widgets/tab_picker.dart';
 
 /// One spreadsheet: tab switcher on top, that tab's entries below.
@@ -136,6 +137,7 @@ class _SheetViewScreenState extends ConsumerState<SheetViewScreen> {
           }
           return Column(
             children: [
+              const Padding(padding: EdgeInsets.symmetric(horizontal: 16), child: SyncBanner()),
               if (visible.length > 1)
                 SizedBox(
                   height: 48,

@@ -4,7 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/models.dart';
 import '../../data/store.dart';
 import '../theme.dart';
+import '../../sheets/budget.dart';
 import '../../sheets/spend_log.dart';
+import 'home_screen.dart' show editBudget;
 import '../widgets/app_lock.dart';
 import '../widgets/cloud_card.dart';
 import '../widgets/common.dart';
@@ -51,6 +53,17 @@ class SettingsScreen extends ConsumerWidget {
               subtitle: const Text('Compared with what is due this month on Home'),
               trailing: Text(money(ledger.reserve), style: const TextStyle(fontWeight: FontWeight.w700)),
               onTap: () => _editReserve(context, ref, ledger.reserve),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.flag_outlined),
+              title: const Text('Monthly spending limit'),
+              subtitle: const Text('A reminder at 80% and when you go over'),
+              trailing: Text(ref.watch(budgetProvider) == null ? 'Off' : money(ref.watch(budgetProvider)!),
+                  style: const TextStyle(fontWeight: FontWeight.w700)),
+              onTap: () => editBudget(context, ref),
             ),
           ),
           const SectionHeader('Your data'),

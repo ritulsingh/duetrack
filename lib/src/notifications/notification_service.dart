@@ -141,6 +141,19 @@ class NotificationService {
     return dues.length + daily;
   }
 
+  /// Shows a notification right away (only if notifications are allowed).
+  Future<void> showNow({required int id, required String title, required String body, String? payload}) async {
+    await init();
+    if (!_ready || !await enabled()) return;
+    await _plugin.show(
+      id: id,
+      title: title,
+      body: body,
+      notificationDetails: const NotificationDetails(android: _dueChannel, iOS: _ios),
+      payload: payload,
+    );
+  }
+
   Future<void> showTest() async {
     await init();
     await _plugin.show(
