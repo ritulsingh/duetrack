@@ -46,6 +46,7 @@ final sheetSourceProvider = Provider<SheetSource>((ref) {
     inner,
     onOffline: sync.setOffline,
     onPending: sync.setPending,
+    onFresh: sync.setFresh,
     // Rebuilding the source reloads every open tab with the synced entries.
     onSynced: ref.invalidateSelf,
   );
@@ -112,3 +113,24 @@ final sheetTableProvider = FutureProvider.family<SheetTable, TabKey>((ref, key) 
   final results = await Future.wait([src.values(key.id, tab), src.formulas(key.id, tab)]);
   return SheetTable.analyze(results[0], results[1]);
 });
+
+/// Pull to refresh: drops what's loaded and reads the sheets again.
+Future<void> refreshSheets(WidgetRef ref, {TabKey? tab}) async {
+  ref.invalidate(sheetSourceProvider);
+  try {
+    if (tab != null) await ref.read(sheetTableProvider(tab).future);
+    await ref.read(connectedSheetsProvider.future);
+  } catch (_) {
+    // Errors show on the screen itself.
+  }
+}
+
+/// "Updated just now", "Updated 5 min ago", "Updated at 10:30".
+String updatedLabel(DateTime? t) {
+  if (t == null) return '';
+  final m = DateTime.now().difference(t).inMinutes;
+  if (m < 1) return 'Updated just now';
+  if (m < 60) return 'Updated $m min ago';
+  final h = t.hour, mm = t.minute.toString().padLeft(2, '0');
+  return 'Updated at $h:$mm';
+}

@@ -77,6 +77,10 @@
 		</array>
 		<key>UIStatusBarHidden</key>
 		<false/>
+		<key>NSMicrophoneUsageDescription</key>
+		<string>Say an expense, like "250 Swiggy", to add it.</string>
+		<key>NSSpeechRecognitionUsageDescription</key>
+		<string>Turns what you say into an expense.</string>
 		<key>NSFaceIDUsageDescription</key>
 		<string>Unlock DueTrack with Face ID.</string>
 	</dict>

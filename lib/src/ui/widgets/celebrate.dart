@@ -7,7 +7,17 @@ import '../theme.dart';
 import 'sheet_style.dart';
 
 /// A full-screen "paid off" moment with falling confetti.
-Future<void> showLoanClosed(BuildContext context, {required String name, required double paid, required int emis}) {
+Future<void> showLoanClosed(BuildContext context, {required String name, required double paid, required int emis}) =>
+    showCelebration(
+      context,
+      title: '$name is paid off!',
+      message: emis > 1
+          ? 'All $emis EMIs done, ${money(paid)} in total. One less to worry about.'
+          : '${money(paid)} cleared. One less to worry about.',
+    );
+
+/// The confetti moment, for any win.
+Future<void> showCelebration(BuildContext context, {required String title, required String message, IconData icon = Icons.emoji_events_rounded}) {
   HapticFeedback.heavyImpact();
   return showGeneralDialog(
     context: context,
@@ -20,15 +30,15 @@ Future<void> showLoanClosed(BuildContext context, {required String name, require
       opacity: a,
       child: ScaleTransition(scale: Tween(begin: .9, end: 1.0).animate(CurvedAnimation(parent: a, curve: Curves.easeOutBack)), child: child),
     ),
-    pageBuilder: (context, _, _) => _Celebration(name: name, paid: paid, emis: emis),
+    pageBuilder: (context, _, _) => _Celebration(title: title, message: message, icon: icon),
   );
 }
 
 class _Celebration extends StatefulWidget {
-  final String name;
-  final double paid;
-  final int emis;
-  const _Celebration({required this.name, required this.paid, required this.emis});
+  final String title;
+  final String message;
+  final IconData icon;
+  const _Celebration({required this.title, required this.message, required this.icon});
 
   @override
   State<_Celebration> createState() => _CelebrationState();
@@ -69,16 +79,14 @@ class _CelebrationState extends State<_Celebration> with SingleTickerProviderSta
                     shape: BoxShape.circle,
                     gradient: LinearGradient(colors: [brand, brandAccent], begin: Alignment.topLeft, end: Alignment.bottomRight),
                   ),
-                  child: const Icon(Icons.emoji_events_rounded, color: Colors.white, size: 40),
+                  child: Icon(widget.icon, color: Colors.white, size: 40),
                 ),
                 const SizedBox(height: 18),
-                Text('${widget.name} is paid off!',
+                Text(widget.title,
                     textAlign: TextAlign.center, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, letterSpacing: -.3)),
                 const SizedBox(height: 8),
                 Text(
-                  widget.emis > 1
-                      ? 'All ${widget.emis} EMIs done, ${money(widget.paid)} in total. One less to worry about.'
-                      : '${money(widget.paid)} cleared. One less to worry about.',
+                  widget.message,
                   textAlign: TextAlign.center,
                   style: TextStyle(color: c.onSurfaceVariant, height: 1.4),
                 ),

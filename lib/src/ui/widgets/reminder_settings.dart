@@ -137,6 +137,13 @@ class _ReminderSettingsState extends ConsumerState<ReminderSettings> with Widget
                 if (m != null) await _edit((p) => p.copyWith(dailyMinutes: m));
               },
             ),
+          SwitchListTile(
+            secondary: const Icon(Icons.summarize_outlined),
+            title: const Text('Monthly report'),
+            subtitle: const Text("On the 1st, last month's summary"),
+            value: prefs.monthly,
+            onChanged: (v) => _edit((p) => p.copyWith(monthly: v)),
+          ),
           const Divider(indent: 16, endIndent: 16),
           ListTile(
             leading: const Icon(Icons.notifications_active_outlined),

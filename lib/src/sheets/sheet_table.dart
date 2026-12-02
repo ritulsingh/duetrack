@@ -171,7 +171,27 @@ class SheetTable {
     final dates = columns.where((c) => c.kind == ColumnKind.date).toList();
     return dates.where((c) => c.datePattern?.contains('d') ?? false).firstOrNull ?? dates.firstOrNull;
   }
-  SheetColumn? get tagColumn => columns.where((c) => c.kind == ColumnKind.text && c.choices.isNotEmpty).firstOrNull;
+  /// The category column: one named like "Category" if there is one, else
+  /// the first column picked from a short list.
+  SheetColumn? get tagColumn {
+    final listed = columns.where((c) => c.kind == ColumnKind.text && c.choices.isNotEmpty).toList();
+    return listed.where((c) => RegExp(r'categ|type|head|kind|tag', caseSensitive: false).hasMatch(c.header)).firstOrNull ??
+        listed.where((c) => !_paymentHeader.hasMatch(c.header)).firstOrNull ??
+        listed.firstOrNull;
+  }
+
+  static final _paymentHeader = RegExp(r'pa(id|y)|mode|method|via|account|source|card|bank|wallet|upi', caseSensitive: false);
+
+  /// Other columns filled from a short list (like "Paid via"), payment
+  /// ones first. Shown as chips when adding an expense.
+  List<SheetColumn> get choiceColumns {
+    final tag = tagColumn;
+    final list = columns
+        .where((c) => c != tag && c.writable && !c.prefilled && c.choices.isNotEmpty && c.kind == ColumnKind.text)
+        .toList();
+    list.sort((a, b) => (_paymentHeader.hasMatch(b.header) ? 1 : 0) - (_paymentHeader.hasMatch(a.header) ? 1 : 0));
+    return list;
+  }
 
   int _distinct(SheetColumn c) => rows.map((r) => r.cell(c.index)).toSet().length;
 

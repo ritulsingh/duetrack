@@ -93,6 +93,57 @@ MonthSpend monthSpend(SheetTable t, DateTime now) {
   return (month: month, today: today, lastMonth: prev, top: top);
 }
 
+/// The column that says what an expense was ("Description", "Item", …).
+SheetColumn? descriptionColumnOf(SheetTable t) {
+  final text = t.columns.where((c) => c.kind == ColumnKind.text && c.choices.isEmpty && !c.formula).toList();
+  return text.where((c) => RegExp(r'desc|item|what|note|title|detail|name|particular', caseSensitive: false).hasMatch(c.header)).firstOrNull ??
+      t.titleColumn;
+}
+
+/// Past entries as (what, category), newest last, for guessing categories.
+List<({String desc, String cat})> categoryHistory(SheetTable t) {
+  final d = descriptionColumnOf(t), tag = t.tagColumn;
+  if (d == null || tag == null) return const [];
+  return [
+    for (final r in t.rows)
+      if (r.cell(d.index).trim().isNotEmpty && r.cell(tag.index).trim().isNotEmpty) (desc: r.cell(d.index), cat: r.cell(tag.index).trim()),
+  ];
+}
+
+/// The last category used for a new expense, to start with next time.
+class LastCategoryPref {
+  static const _key = 'duetrack.lastCategory';
+  static Future<String?> get() async => (await SharedPreferences.getInstance()).getString(_key);
+  static Future<void> set(String v) async => (await SharedPreferences.getInstance()).setString(_key, v);
+
+  /// Last value picked in another list column ("Paid via" → "UPI").
+  static Future<String?> getFor(String header) async =>
+      (await SharedPreferences.getInstance()).getString('duetrack.last.${header.toLowerCase()}');
+  static Future<void> setFor(String header, String v) async =>
+      (await SharedPreferences.getInstance()).setString('duetrack.last.${header.toLowerCase()}', v);
+}
+
+/// The choice in [choices] that matches a bank SMS sender ("HDFCBK" → "HDFC
+/// Card"), or a UPI/card choice when the SMS says so.
+String? choiceForSms(List<String> choices, String sender, String body) {
+  final bank = RegExp(r'hdfc|icici|sbi|axis|kotak|pnb|yes|idfc|indus|bob|canara|union|amex|onecard|slice|uni|jupiter|fi')
+      .firstMatch(sender.toLowerCase())
+      ?.group(0);
+  final lowerBody = body.toLowerCase();
+  final isUpi = lowerBody.contains('upi') || lowerBody.contains('vpa');
+  final isCard = RegExp(r'\bcard\b').hasMatch(lowerBody);
+  bool has(String c, String w) => c.toLowerCase().contains(w);
+  if (bank != null) {
+    final both = choices.where((c) => has(c, bank) && (isCard ? has(c, 'card') : isUpi ? has(c, 'upi') : true)).firstOrNull;
+    if (both != null) return both;
+    final byBank = choices.where((c) => has(c, bank)).firstOrNull;
+    if (byBank != null) return byBank;
+  }
+  if (isUpi) return choices.where((c) => has(c, 'upi')).firstOrNull;
+  if (isCard) return choices.where((c) => has(c, 'card')).firstOrNull;
+  return null;
+}
+
 /// Writes [cells] into [row] and puts the row's formulas back, the same way
 /// a fill-down would, so totals keep working.
 Future<void> writeRow(WidgetRef ref, String sheetId, TabInfo tab, SheetTable t, int row, Map<int, String> cells) async {
@@ -119,6 +170,7 @@ Future<({int row, List<int> columns})> addExpense(
   required String description,
   String? category,
   DateTime? date,
+  Map<int, String> extra = const {},
 }) async {
   // Re-read the tab so the next free row is current (never overwrite).
   final key = (id: target.sheetId, tab: target.tab.title, gid: target.tab.gid);
@@ -130,13 +182,17 @@ Future<({int row, List<int> columns})> addExpense(
   cells[t.dateColumn!.index] = formatSheetDate(t.dateColumn!, d);
   final month = t.monthColumn;
   if (month != null && month.writable) cells[month.index] = formatSheetDate(month, d);
-  final title = t.titleColumn;
-  if (title != null && title.writable && !cells.containsKey(title.index)) cells[title.index] = description;
+  final title = descriptionColumnOf(t);
+  if (title != null && title.writable && !cells.containsKey(title.index) && description.isNotEmpty) cells[title.index] = description;
   final tag = t.tagColumn;
   if (tag != null && category != null) {
     // Reuse the sheet's own spelling, e.g. "EMI" rather than "emi".
     final match = tag.choices.where((c) => c.toLowerCase() == category.toLowerCase()).firstOrNull;
     cells[tag.index] = match ?? category;
+  }
+  // Other list columns the user picked (like "Paid via").
+  for (final e in extra.entries) {
+    if (e.value.isNotEmpty && !cells.containsKey(e.key)) cells[e.key] = e.value;
   }
   // Don't rewrite cells the prepared row already has (like the month).
   final prepared = t.nextRowCells;

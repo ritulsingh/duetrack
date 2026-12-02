@@ -19,20 +19,25 @@ class ReminderPrefs {
   final bool daily;
   final int dailyMinutes;
 
+  /// On the 1st, a nudge to see last month's report.
+  final bool monthly;
+
   const ReminderPrefs({
     this.dues = true,
     this.daysBefore = 1,
     this.dueMinutes = 9 * 60,
     this.daily = true,
     this.dailyMinutes = 21 * 60,
+    this.monthly = true,
   });
 
-  ReminderPrefs copyWith({bool? dues, int? daysBefore, int? dueMinutes, bool? daily, int? dailyMinutes}) => ReminderPrefs(
+  ReminderPrefs copyWith({bool? dues, int? daysBefore, int? dueMinutes, bool? daily, int? dailyMinutes, bool? monthly}) => ReminderPrefs(
         dues: dues ?? this.dues,
         daysBefore: daysBefore ?? this.daysBefore,
         dueMinutes: dueMinutes ?? this.dueMinutes,
         daily: daily ?? this.daily,
         dailyMinutes: dailyMinutes ?? this.dailyMinutes,
+        monthly: monthly ?? this.monthly,
       );
 
   Map<String, dynamic> toJson() => {
@@ -41,6 +46,7 @@ class ReminderPrefs {
         'dueMinutes': dueMinutes,
         'daily': daily,
         'dailyMinutes': dailyMinutes,
+        'monthly': monthly,
       };
 
   factory ReminderPrefs.fromJson(Map<String, dynamic> j) => ReminderPrefs(
@@ -49,6 +55,7 @@ class ReminderPrefs {
         dueMinutes: j['dueMinutes'] as int? ?? 9 * 60,
         daily: j['daily'] as bool? ?? true,
         dailyMinutes: j['dailyMinutes'] as int? ?? 21 * 60,
+        monthly: j['monthly'] as bool? ?? true,
       );
 }
 

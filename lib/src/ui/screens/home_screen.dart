@@ -6,6 +6,8 @@ import 'package:intl/intl.dart';
 import '../../data/models.dart';
 import '../../sheets/budget.dart';
 import '../../sheets/google_auth.dart';
+import '../../sheets/sheet_cache.dart';
+import '../../sheets/sheets_store.dart';
 import '../../sheets/spend_log.dart';
 import '../theme.dart';
 import '../widgets/charts.dart';
@@ -14,7 +16,11 @@ import '../widgets/motion.dart';
 import '../widgets/sheet_style.dart';
 import '../widgets/spend_setup.dart';
 import '../widgets/sync_banner.dart';
+import '../widgets/home_layout.dart';
+import 'goals_screen.dart';
+import 'sms_screen.dart';
 import '../widgets/loan_wallet.dart';
+import '../widgets/tip.dart';
 
 /// Home, in three calm blocks: this month, what's next, and every loan.
 class HomeScreen extends ConsumerWidget {
@@ -30,12 +36,22 @@ class HomeScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(
         toolbarHeight: 72,
-        title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(DateFormat('EEEE, d MMMM').format(DateTime.now()),
-              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: c.onSurfaceVariant)),
-          Text(first == null ? greet : '$greet, $first'),
-        ]),
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              DateFormat('EEEE, d MMMM').format(DateTime.now()),
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: c.onSurfaceVariant),
+            ),
+            Text(first == null ? greet : '$greet, $first'),
+          ],
+        ),
         actions: [
+          IconButton(
+            tooltip: 'Customize Home',
+            icon: const Icon(Icons.tune_rounded),
+            onPressed: () => showHomeLayoutSheet(context),
+          ),
           if (profile?.photoUrl != null)
             Padding(
               padding: const EdgeInsets.only(right: 16),
@@ -46,34 +62,66 @@ class HomeScreen extends ConsumerWidget {
             ),
         ],
       ),
-      body: LedgerView(builder: (context, ledger) {
-        return ListView(padding: const EdgeInsets.fromLTRB(16, 0, 16, 120), children: [
-          const SyncBanner(),
-          FadeSlideIn(child: _Hero(ledger: ledger)),
-          if (ledger.accounts.isEmpty)
-            const Padding(
-              padding: EdgeInsets.only(top: 24),
-              child: EmptyState(
-                icon: Icons.account_balance_outlined,
-                title: 'Nothing tracked yet',
-                message: 'Tap + below to add a loan, or import your loans from a sheet in Profile.',
-              ),
-            )
-          else ...[
-            const _Spending(),
-            SectionHeader('Your loans', trailing: _link('Calendar', () => context.push('/calendar'))),
-            FadeSlideIn(index: 2, child: LoanWallet(ledger: ledger)),
-          ],
-        ]);
-      }),
+      body: LedgerView(
+        builder: (context, ledger) {
+          final layout = ref.watch(homeLayoutProvider).where((s) => s.on).toList();
+          Widget section(String id, int i) => switch (id) {
+            'summary' => FadeSlideIn(
+              index: i,
+              child: _Hero(ledger: ledger),
+            ),
+            'spending' => const Column(children: [_ReportReady(), SmsHomeCard(), _Spending()]),
+            'goals' => GoalsHomeSection(ledger: ledger),
+            _ => Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SectionHeader('Your loans', trailing: _link('Calendar', () => context.push('/calendar'))),
+                if (ledger.accounts.isEmpty)
+                  const EmptyState(
+                    icon: Icons.account_balance_outlined,
+                    title: 'No loans yet',
+                    message: 'Tap + below to add a loan, or import your loans from a sheet in Profile.',
+                  )
+                else ...[
+                  const Tip(
+                    'wallet',
+                    'Tap the front card for actions. Swipe it left or right to flip through your loans.',
+                  ),
+                  FadeSlideIn(
+                    index: i,
+                    child: LoanWallet(ledger: ledger),
+                  ),
+                ],
+              ],
+            ),
+          };
+          return RefreshIndicator(
+            onRefresh: () => refreshSheets(ref),
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 120),
+              children: [
+                const SyncBanner(),
+                for (final (i, s) in layout.indexed) section(s.id, i),
+                if (layout.isEmpty)
+                  EmptyState(
+                    icon: Icons.tune_rounded,
+                    title: 'Home is empty',
+                    message: 'Everything is switched off. Tap the sliders icon at the top to choose what to show.',
+                  ),
+              ],
+            ),
+          );
+        },
+      ),
     );
   }
 
   Widget _link(String text, VoidCallback onTap) => TextButton(
-        onPressed: onTap,
-        style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
-        child: Text(text),
-      );
+    onPressed: onTap,
+    style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
+    child: Text(text),
+  );
 }
 
 /// This month's number, and underneath the bigger picture: everything left
@@ -101,61 +149,86 @@ class _Hero extends StatelessWidget {
     const fg = Colors.white;
     final soft = fg.withValues(alpha: .75);
     Widget fact(String label, String value) => Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(label, style: TextStyle(color: soft, fontSize: 12)),
-            const SizedBox(height: 2),
-            Text(value, style: TextStyle(color: fg, fontWeight: FontWeight.w700, fontSize: 15, fontFeatures: tabular)),
-          ]),
-        );
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label, style: TextStyle(color: soft, fontSize: 12)),
+          const SizedBox(height: 2),
+          Text(
+            value,
+            style: TextStyle(color: fg, fontWeight: FontWeight.w700, fontSize: 15, fontFeatures: tabular),
+          ),
+        ],
+      ),
+    );
 
     return Container(
       padding: const EdgeInsets.fromLTRB(22, 22, 20, 18),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(28),
-        gradient: const LinearGradient(colors: [brand, brandAccent], begin: Alignment.topLeft, end: Alignment.bottomRight),
+        gradient: const LinearGradient(
+          colors: [brand, brandAccent],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
       ),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Left to pay in ${DateFormat('MMMM').format(now)}', style: TextStyle(color: soft)),
-              const SizedBox(height: 4),
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerLeft,
-                child: CountUp(
-                  value: left.roundToDouble(),
-                  format: (v) => money(v.roundToDouble()),
-                  style: const TextStyle(color: fg, fontSize: 38, fontWeight: FontWeight.w700, letterSpacing: -1),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Left to pay in ${DateFormat('MMMM').format(now)}', style: TextStyle(color: soft)),
+                    const SizedBox(height: 4),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: CountUp(
+                        value: left.roundToDouble(),
+                        format: (v) => money(v.roundToDouble()),
+                        style: const TextStyle(color: fg, fontSize: 38, fontWeight: FontWeight.w700, letterSpacing: -1),
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      total == 0
+                          ? 'Nothing due this month'
+                          : '${money(paid.roundToDouble())} of ${money(total.roundToDouble())} paid',
+                      style: TextStyle(color: soft, fontSize: 13),
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(height: 4),
-              Text(
-                total == 0 ? 'Nothing due this month' : '${money(paid.roundToDouble())} of ${money(total.roundToDouble())} paid',
-                style: TextStyle(color: soft, fontSize: 13),
+              ProgressRing(
+                value: progress,
+                size: 72,
+                stroke: 7,
+                color: fg,
+                track: fg.withValues(alpha: .22),
+                child: Text(
+                  '${(progress * 100).round()}%',
+                  style: const TextStyle(color: fg, fontWeight: FontWeight.w700, fontSize: 16),
+                ),
               ),
-            ]),
+            ],
           ),
-          ProgressRing(
-            value: progress,
-            size: 72,
-            stroke: 7,
-            color: fg,
-            track: fg.withValues(alpha: .22),
-            child: Text('${(progress * 100).round()}%', style: const TextStyle(color: fg, fontWeight: FontWeight.w700, fontSize: 16)),
-          ),
-        ]),
-        if (freeBy != null) ...[
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 16),
-            child: Divider(height: 1, color: fg.withValues(alpha: .2)),
-          ),
-          Row(children: [
-            fact('Left on all loans', money(allLeft.roundToDouble())),
-            fact('Debt-free', '${DateFormat('MMM yyyy').format(freeBy)} · ${months}m'),
-          ]),
+          if (freeBy != null) ...[
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 16),
+              child: Divider(height: 1, color: fg.withValues(alpha: .2)),
+            ),
+            Row(
+              children: [
+                fact('Left on all loans', money(allLeft.roundToDouble())),
+                fact('Debt-free', '${DateFormat('MMM yyyy').format(freeBy)} · ${months}m'),
+              ],
+            ),
+          ],
         ],
-      ]),
+      ),
     );
   }
 }
@@ -172,7 +245,9 @@ class _Spending extends ConsumerWidget {
     if (log == null) {
       // Loaded and nothing found: offer to set one up, unless put away.
       final none = st.hasValue && !st.isLoading;
-      return none && !ref.watch(spendSetupHiddenProvider) ? const SpendSetupCard(dismissible: true) : const SizedBox.shrink();
+      return none && !ref.watch(spendSetupHiddenProvider)
+          ? const SpendSetupCard(dismissible: true)
+          : const SizedBox.shrink();
     }
     final c = Theme.of(context).colorScheme;
     final now = DateTime.now();
@@ -182,82 +257,159 @@ class _Spending extends ConsumerWidget {
       WidgetsBinding.instance.addPostFrameCallback((_) => warnIfOverBudget(s.month, budget, now));
     }
     final top = s.top.take(3).toList();
+    final sync = ref.watch(sheetSyncProvider);
     final hint = [
       if (s.today > 0) '${money(s.today)} today',
       if (s.lastMonth > 0) '${money(s.lastMonth)} last month',
     ].join(' · ');
+    final updated = sync.offline ? 'Offline · saved data' : updatedLabel(sync.updatedAt);
 
     Widget budgetBar(double b) {
       final level = budgetLevel(s.month, b);
-      final tone = switch (level) { 100 => c.error, 80 => const Color(0xFFE8890C), _ => c.primary };
+      final tone = switch (level) {
+        100 => c.error,
+        80 => const Color(0xFFE8890C),
+        _ => c.primary,
+      };
       final left = b - s.month;
-      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        AnimatedBar(value: (s.month / b).clamp(0.0, 1.0), height: 8, color: tone, background: c.onSurface.withValues(alpha: .08)),
-        const SizedBox(height: 6),
-        Row(children: [
-          Text(left >= 0 ? '${money(left)} left of ${money(b)}' : '${money(-left)} over your ${money(b)} limit',
-              style: TextStyle(color: level == 0 ? c.onSurfaceVariant : tone, fontSize: 12, fontWeight: FontWeight.w600)),
-          const Spacer(),
-          GestureDetector(
-            onTap: () => editBudget(context, ref),
-            child: Text('Change', style: TextStyle(color: c.primary, fontSize: 12, fontWeight: FontWeight.w600)),
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          AnimatedBar(
+            value: (s.month / b).clamp(0.0, 1.0),
+            height: 8,
+            color: tone,
+            background: c.onSurface.withValues(alpha: .08),
           ),
-        ]),
-      ]);
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              Text(
+                left >= 0 ? '${money(left)} left of ${money(b)}' : '${money(-left)} over your ${money(b)} limit',
+                style: TextStyle(
+                  color: level == 0 ? c.onSurfaceVariant : tone,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const Spacer(),
+              GestureDetector(
+                onTap: () => editBudget(context, ref),
+                child: Text(
+                  'Change',
+                  style: TextStyle(color: c.primary, fontSize: 12, fontWeight: FontWeight.w600),
+                ),
+              ),
+            ],
+          ),
+        ],
+      );
     }
 
     return FadeSlideIn(
       index: 1,
-      child: Card(
-        margin: const EdgeInsets.only(top: 12),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: () => context.push('/spending'),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(18, 16, 14, 16),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Row(children: [
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('Spent in ${DateFormat('MMMM').format(now)}', style: TextStyle(color: c.onSurfaceVariant, fontSize: 13)),
-                    const SizedBox(height: 2),
-                    Text(money(s.month), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 24, fontFeatures: tabular)),
-                    if (hint.isNotEmpty) Text(hint, style: TextStyle(color: c.onSurfaceVariant, fontSize: 12)),
-                  ]),
-                ),
-                FilledButton.tonalIcon(
-                  style: FilledButton.styleFrom(minimumSize: const Size(0, 40), padding: const EdgeInsets.symmetric(horizontal: 14)),
-                  onPressed: () => context.push('/quick-add'),
-                  icon: const Icon(Icons.add, size: 18),
-                  label: const Text('Add'),
-                ),
-              ]),
-              const SizedBox(height: 14),
-              if (budget != null)
-                budgetBar(budget)
-              else
-                GestureDetector(
-                  onTap: () => editBudget(context, ref),
-                  child: Row(children: [
-                    Icon(Icons.flag_outlined, size: 16, color: c.primary),
-                    const SizedBox(width: 6),
-                    Text('Set a monthly limit', style: TextStyle(color: c.primary, fontSize: 13, fontWeight: FontWeight.w600)),
-                  ]),
-                ),
-              if (top.isNotEmpty) ...[
-                const SizedBox(height: 12),
-                Wrap(spacing: 14, runSpacing: 6, children: [
-                  for (final (i, e) in top.indexed)
-                    Row(mainAxisSize: MainAxisSize.min, children: [
-                      Container(width: 8, height: 8, decoration: BoxDecoration(color: chartPalette[i], shape: BoxShape.circle)),
-                      const SizedBox(width: 6),
-                      Text('${e.key} ${money(e.value)}', style: TextStyle(color: c.onSurfaceVariant, fontSize: 12)),
-                    ]),
-                ]),
-              ],
-            ]),
+      child: Column(
+        children: [
+          const SizedBox(height: 12),
+          const Tip(
+            'spending',
+            'Tap this card to see where your money went. Pull down anywhere to refresh.',
+            margin: EdgeInsets.zero,
           ),
-        ),
+          Card(
+            margin: const EdgeInsets.only(top: 10),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: () => context.push('/spending'),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(18, 16, 14, 16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Spent in ${DateFormat('MMMM').format(now)}',
+                                style: TextStyle(color: c.onSurfaceVariant, fontSize: 13),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                money(s.month),
+                                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 24, fontFeatures: tabular),
+                              ),
+                              if (hint.isNotEmpty)
+                                Text(hint, style: TextStyle(color: c.onSurfaceVariant, fontSize: 12)),
+                              if (updated.isNotEmpty)
+                                Text(
+                                  updated,
+                                  style: TextStyle(color: c.onSurfaceVariant.withValues(alpha: .7), fontSize: 11),
+                                ),
+                            ],
+                          ),
+                        ),
+                        FilledButton.tonalIcon(
+                          style: FilledButton.styleFrom(
+                            minimumSize: const Size(0, 40),
+                            padding: const EdgeInsets.symmetric(horizontal: 14),
+                          ),
+                          onPressed: () => context.push('/quick-add'),
+                          icon: const Icon(Icons.add, size: 18),
+                          label: const Text('Add'),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    if (budget != null)
+                      budgetBar(budget)
+                    else
+                      GestureDetector(
+                        onTap: () => editBudget(context, ref),
+                        child: Row(
+                          children: [
+                            Icon(Icons.flag_outlined, size: 16, color: c.primary),
+                            const SizedBox(width: 6),
+                            Text(
+                              'Set a monthly limit',
+                              style: TextStyle(color: c.primary, fontSize: 13, fontWeight: FontWeight.w600),
+                            ),
+                          ],
+                        ),
+                      ),
+                    if (top.isNotEmpty) ...[
+                      const SizedBox(height: 12),
+                      Wrap(
+                        spacing: 14,
+                        runSpacing: 6,
+                        children: [
+                          for (final (i, e) in top.indexed)
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Container(
+                                  width: 8,
+                                  height: 8,
+                                  decoration: BoxDecoration(color: chartPalette[i], shape: BoxShape.circle),
+                                ),
+                                const SizedBox(width: 6),
+                                Text(
+                                  '${e.key} ${money(e.value)}',
+                                  style: TextStyle(color: c.onSurfaceVariant, fontSize: 12),
+                                ),
+                              ],
+                            ),
+                        ],
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -271,16 +423,20 @@ Future<void> editBudget(BuildContext context, WidgetRef ref) async {
     context: context,
     builder: (c) => AlertDialog(
       title: const Text('Monthly spending limit'),
-      content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Text('You get a reminder at 80% and when you go over. Leave empty for no limit.'),
-        const SizedBox(height: 14),
-        TextField(
-          controller: ctrl,
-          autofocus: true,
-          keyboardType: TextInputType.number,
-          decoration: const InputDecoration(prefixText: '₹ ', hintText: '40000'),
-        ),
-      ]),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('You get a reminder at 80% and when you go over. Leave empty for no limit.'),
+          const SizedBox(height: 14),
+          TextField(
+            controller: ctrl,
+            autofocus: true,
+            keyboardType: TextInputType.number,
+            decoration: const InputDecoration(prefixText: '₹ ', hintText: '40000'),
+          ),
+        ],
+      ),
       actions: [
         TextButton(onPressed: () => Navigator.pop(c), child: const Text('Cancel')),
         TextButton(onPressed: () => Navigator.pop(c, ctrl.text), child: const Text('Save')),
@@ -289,4 +445,34 @@ Future<void> editBudget(BuildContext context, WidgetRef ref) async {
   );
   if (v == null) return;
   await ref.read(budgetProvider.notifier).set(double.tryParse(v.replaceAll(RegExp(r'[^0-9.]'), '')));
+}
+
+/// In the first week of a month: last month's report is ready.
+class _ReportReady extends ConsumerWidget {
+  const _ReportReady();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final now = DateTime.now();
+    if (now.day > 7) return const SizedBox.shrink();
+    final last = DateTime(now.year, now.month - 1);
+    final id = 'report-${DateFormat('yyyy-MM').format(last)}';
+    final seen = ref.watch(seenTipsProvider);
+    if (seen == null || seen.contains(id)) return const SizedBox.shrink();
+    final c = Theme.of(context).colorScheme;
+    return Card(
+      margin: const EdgeInsets.only(top: 12),
+      child: ListTile(
+        leading: CircleAvatar(backgroundColor: c.primaryContainer, child: Icon(Icons.summarize_outlined, color: c.onPrimaryContainer)),
+        title: Text('Your ${DateFormat('MMMM').format(last)} report is ready', style: const TextStyle(fontWeight: FontWeight.w700)),
+        subtitle: const Text('Where your money went, EMIs paid, what\'s left'),
+        trailing: IconButton(
+          tooltip: 'Hide',
+          icon: const Icon(Icons.close_rounded, size: 18),
+          onPressed: () => ref.read(seenTipsProvider.notifier).dismiss(id),
+        ),
+        onTap: () => context.push('/report?month=${DateFormat('yyyy-MM').format(last)}'),
+      ),
+    );
+  }
 }

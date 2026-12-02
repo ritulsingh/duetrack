@@ -482,6 +482,10 @@ class _AccountDetailScreenState extends ConsumerState<AccountDetailScreen> {
                   ],
                 ),
               ),
+              if (ledger.paymentsFor(id).isNotEmpty) ...[
+                const SectionHeader('Payment history'),
+                _PaymentHistory(ledger: ledger, accountId: id),
+              ],
             ],
           ),
         );
@@ -629,6 +633,150 @@ class _PayExtraState extends State<_PayExtra> {
         Text(value, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 17, color: Color(0xFF22A06B))),
         Text(hint, style: TextStyle(color: c.onSurfaceVariant, fontSize: 11)),
       ]),
+    );
+  }
+}
+
+/// Payments made on this loan, newest first. Tap one to fix or delete it.
+class _PaymentHistory extends StatefulWidget {
+  final Ledger ledger;
+  final String accountId;
+  const _PaymentHistory({required this.ledger, required this.accountId});
+
+  @override
+  State<_PaymentHistory> createState() => _PaymentHistoryState();
+}
+
+class _PaymentHistoryState extends State<_PaymentHistory> {
+  bool _all = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = Theme.of(context).colorScheme;
+    final list = widget.ledger.paymentsFor(widget.accountId);
+    final shown = _all ? list : list.take(5).toList();
+    return Column(children: [
+      GroupCard(children: [
+        for (final p in shown)
+          ListTile(
+            leading: CircleAvatar(
+              radius: 18,
+              backgroundColor: c.primaryContainer,
+              child: Icon(Icons.check_rounded, size: 18, color: c.onPrimaryContainer),
+            ),
+            title: Text(money(p.amount), style: TextStyle(fontWeight: FontWeight.w700, fontFeatures: tabular)),
+            subtitle: Text([shortDate(p.paidOn), ?widget.ledger.due(p.dueId)?.title].join(' · ')),
+            trailing: Icon(Icons.edit_outlined, size: 18, color: c.onSurfaceVariant),
+            onTap: () => editPayment(context, p),
+          ),
+      ]),
+      if (list.length > 5)
+        TextButton(
+          onPressed: () => setState(() => _all = !_all),
+          child: Text(_all ? 'Show less' : 'Show all ${list.length}'),
+        ),
+    ]);
+  }
+}
+
+/// Bottom sheet to change a payment's amount or day, or delete it.
+Future<void> editPayment(BuildContext context, Payment p) => showModalBottomSheet(
+      context: context,
+      useRootNavigator: true,
+      isScrollControlled: true,
+      builder: (_) => _PaymentEditor(payment: p),
+    );
+
+class _PaymentEditor extends ConsumerStatefulWidget {
+  final Payment payment;
+  const _PaymentEditor({required this.payment});
+
+  @override
+  ConsumerState<_PaymentEditor> createState() => _PaymentEditorState();
+}
+
+class _PaymentEditorState extends ConsumerState<_PaymentEditor> {
+  late final _amount = TextEditingController(
+    text: widget.payment.amount == widget.payment.amount.roundToDouble()
+        ? widget.payment.amount.round().toString()
+        : widget.payment.amount.toStringAsFixed(2),
+  );
+  late DateTime _date = widget.payment.paidOn;
+
+  @override
+  void dispose() {
+    _amount.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    final v = double.tryParse(_amount.text.replaceAll(',', '').trim());
+    try {
+      await ref.read(ledgerProvider.notifier).updatePayment(widget.payment.id, amount: v ?? 0, paidOn: _date);
+      if (mounted) Navigator.pop(context);
+    } catch (e) {
+      if (mounted) showError(context, e);
+    }
+  }
+
+  Future<void> _delete() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Delete this payment?'),
+        content: Text('${money(widget.payment.amount)} on ${shortDate(widget.payment.paidOn)}. The EMI will show as unpaid again.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('Delete')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    await ref.read(ledgerProvider.notifier).deletePayment(widget.payment.id);
+    if (mounted) Navigator.pop(context);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = Theme.of(context).colorScheme;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(24, 0, 24, 16 + MediaQuery.viewInsetsOf(context).bottom),
+      child: SafeArea(
+        top: false,
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          const Text('Edit payment', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+          const SizedBox(height: 16),
+          TextField(
+            controller: _amount,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: const InputDecoration(labelText: 'Amount', prefixText: '₹ '),
+          ),
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(52), alignment: Alignment.centerLeft),
+            icon: const Icon(Icons.calendar_today_outlined),
+            label: Text('Paid on ${shortDate(_date)}'),
+            onPressed: () async {
+              final d = await showDatePicker(
+                context: context,
+                initialDate: _date,
+                firstDate: DateTime(2015),
+                lastDate: DateTime.now(),
+              );
+              if (d != null) setState(() => _date = d);
+            },
+          ),
+          const SizedBox(height: 16),
+          FilledButton(onPressed: _save, child: const Text('Save')),
+          const SizedBox(height: 4),
+          TextButton.icon(
+            onPressed: _delete,
+            style: TextButton.styleFrom(foregroundColor: c.error),
+            icon: const Icon(Icons.delete_outline),
+            label: const Text('Delete payment'),
+          ),
+        ]),
+      ),
     );
   }
 }

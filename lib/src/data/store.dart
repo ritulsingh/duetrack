@@ -271,6 +271,36 @@ class LedgerNotifier extends AsyncNotifier<Ledger> {
     await recordPayment(dueId: dueId, amount: remaining);
   }
 
+  /// Fixes a payment entered wrongly: a different amount or day.
+  Future<void> updatePayment(String id, {required double amount, required DateTime paidOn}) {
+    if (amount <= 0) throw StateError('Enter an amount above zero.');
+    return _commit(_ledger.copyWith(payments: [
+      for (final p in _ledger.payments)
+        p.id == id
+            ? Payment(id: p.id, dueId: p.dueId, accountId: p.accountId, amount: amount, paidOn: paidOn, note: p.note)
+            : p,
+    ]));
+  }
+
+  // ---------- savings goals ----------
+
+  Future<void> saveGoal(Goal g) => _commit(_ledger.copyWith(goals: [
+        for (final x in _ledger.goals)
+          if (x.id != g.id) x,
+        g,
+      ]..sort((a, b) => a.createdAt.compareTo(b.createdAt))));
+
+  Future<void> deleteGoal(String id) => _commit(_ledger.copyWith(goals: _ledger.goals.where((g) => g.id != id).toList()));
+
+  /// Puts money in (or takes it out, with a negative amount).
+  Future<Goal?> addToGoal(String id, double amount) async {
+    final g = _ledger.goals.where((x) => x.id == id).firstOrNull;
+    if (g == null) return null;
+    final next = g.copyWith(saved: (g.saved + amount).clamp(0, double.infinity).toDouble());
+    await saveGoal(next);
+    return next;
+  }
+
   Future<void> deletePayment(String id) =>
       _commit(_ledger.copyWith(payments: _ledger.payments.where((p) => p.id != id).toList()));
 

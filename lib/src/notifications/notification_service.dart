@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
+import 'package:intl/intl.dart';
 import 'package:timezone/data/latest_all.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
@@ -99,7 +100,7 @@ class NotificationService {
   }
 
   /// Replaces every scheduled reminder with [dues] plus the daily nudge.
-  Future<int> schedule(List<PlannedReminder> dues, {int? dailyMinutes, String? dailyRoute, String? dailySheet, bool loggedToday = false}) async {
+  Future<int> schedule(List<PlannedReminder> dues, {int? dailyMinutes, String? dailyRoute, String? dailySheet, bool loggedToday = false, bool monthlyReport = false}) async {
     await init();
     if (!_ready) return 0;
     await _plugin.cancelAllPendingNotifications();
@@ -137,6 +138,23 @@ class NotificationService {
         );
         daily++;
       }
+    }
+    if (monthlyReport) {
+      // 10 AM on the 1st of next month, about the month that just ended.
+      final now = tz.TZDateTime.now(tz.local);
+      final at = tz.TZDateTime(tz.local, now.year, now.month + 1, 1, 10);
+      final ended = DateTime(at.year, at.month - 1);
+      final name = DateFormat('MMMM').format(ended);
+      await _plugin.zonedSchedule(
+        id: 3,
+        scheduledDate: at,
+        notificationDetails: const NotificationDetails(android: _dailyChannel, iOS: _ios),
+        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        title: 'Your $name report is ready',
+        body: 'See where your money went in $name, and share it as a PDF.',
+        payload: '/report?month=${DateFormat('yyyy-MM').format(ended)}',
+      );
+      daily++;
     }
     return dues.length + daily;
   }
@@ -189,5 +207,6 @@ final reminderSyncProvider = FutureProvider<int>((ref) async {
     dailyRoute: sheet == null ? '/sheets' : '/quick-add',
     dailySheet: sheet?.title,
     loggedToday: logged == DateTime(n.year, n.month, n.day),
+    monthlyReport: prefs.monthly,
   );
 });

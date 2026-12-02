@@ -5,11 +5,14 @@ import '../../data/models.dart';
 import '../../data/store.dart';
 import '../theme.dart';
 import '../../sheets/budget.dart';
+import '../../sms/sms_store.dart';
 import '../../sheets/spend_log.dart';
 import 'home_screen.dart' show editBudget;
 import '../widgets/app_lock.dart';
 import '../widgets/cloud_card.dart';
 import '../widgets/common.dart';
+import '../widgets/home_layout.dart';
+import '../widgets/tip.dart';
 import '../widgets/loan_import_tile.dart';
 import '../widgets/reminder_settings.dart';
 import 'sheets.dart';
@@ -67,6 +70,27 @@ class SettingsScreen extends ConsumerWidget {
             ),
           ),
           const SectionHeader('Your data'),
+          if (smsSupported) ...[
+            Card(
+              child: SwitchListTile(
+                secondary: const Icon(Icons.sms_outlined),
+                title: const Text('Expenses from bank SMS'),
+                subtitle: const Text('Suggests payments from bank texts. Read only on this phone.'),
+                value: ref.watch(smsSettingsProvider)?.on ?? false,
+                onChanged: (on) async {
+                  final n = ref.read(smsSettingsProvider.notifier);
+                  if (!on) return n.turnOff();
+                  final ok = await n.turnOn();
+                  if (!ok && context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Allow SMS access for DueTrack in your phone settings to use this.')),
+                    );
+                  }
+                },
+              ),
+            ),
+            const SizedBox(height: 8),
+          ],
           const LoanImportTile(),
           const SizedBox(height: 8),
           Card(
@@ -79,6 +103,26 @@ class SettingsScreen extends ConsumerWidget {
             ),
           ),
           const SectionHeader('Appearance'),
+          Card(
+            child: Column(children: [
+              ListTile(
+                leading: const Icon(Icons.tune_rounded),
+                title: const Text('Customize Home'),
+                subtitle: const Text('Choose and reorder what Home shows'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => showHomeLayoutSheet(context),
+              ),
+              ListTile(
+                leading: const Icon(Icons.lightbulb_outline_rounded),
+                title: const Text('Show tips again'),
+                onTap: () {
+                  ref.read(seenTipsProvider.notifier).reset();
+                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Tips will show again')));
+                },
+              ),
+            ]),
+          ),
+          const SizedBox(height: 12),
           SegmentedButton<ThemeMode>(
             segments: const [
               ButtonSegment(value: ThemeMode.system, label: Text('System'), icon: Icon(Icons.brightness_auto)),

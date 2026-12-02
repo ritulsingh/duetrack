@@ -179,6 +179,70 @@ class Payment {
 
 enum DueStatus { paid, partPaid, overdue, dueToday, dueSoon, upcoming }
 
+/// Something you're saving for: "Laptop, ₹60,000 by June".
+class Goal {
+  final String id;
+  final String name;
+  final double target;
+  final double saved;
+  final DateTime? deadline;
+  final DateTime createdAt;
+
+  const Goal({
+    required this.id,
+    required this.name,
+    required this.target,
+    required this.createdAt,
+    this.saved = 0,
+    this.deadline,
+  });
+
+  double get left => (target - saved).clamp(0, double.infinity).toDouble();
+  double get progress => target <= 0 ? 0 : (saved / target).clamp(0.0, 1.0);
+  bool get reached => saved >= target - 0.005;
+
+  /// Whole months from [now] to the deadline (at least 1), or null.
+  int? monthsLeft(DateTime now) {
+    final d = deadline;
+    if (d == null) return null;
+    final m = (d.year - now.year) * 12 + d.month - now.month + (d.day >= now.day ? 0 : -1);
+    return m < 1 ? 1 : m;
+  }
+
+  /// What to put aside each month to make it in time.
+  double? perMonth(DateTime now) {
+    final m = monthsLeft(now);
+    return m == null || reached ? null : left / m;
+  }
+
+  Goal copyWith({String? name, double? target, double? saved, DateTime? deadline, bool clearDeadline = false}) => Goal(
+        id: id,
+        name: name ?? this.name,
+        target: target ?? this.target,
+        saved: saved ?? this.saved,
+        deadline: clearDeadline ? null : (deadline ?? this.deadline),
+        createdAt: createdAt,
+      );
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'name': name,
+        'target': target,
+        'saved': saved,
+        'deadline': deadline?.toIso8601String(),
+        'createdAt': createdAt.toIso8601String(),
+      };
+
+  factory Goal.fromJson(Map<String, dynamic> j) => Goal(
+        id: j['id'] as String,
+        name: j['name'] as String,
+        target: (j['target'] as num).toDouble(),
+        saved: (j['saved'] as num?)?.toDouble() ?? 0,
+        deadline: j['deadline'] == null ? null : DateTime.parse(j['deadline'] as String),
+        createdAt: DateTime.parse(j['createdAt'] as String),
+      );
+}
+
 /// Everything the app stores, as one immutable snapshot.
 class Ledger {
   final List<Category> categories;
@@ -186,6 +250,7 @@ class Ledger {
   final List<Due> dues;
   final List<Payment> payments;
   final double reserve;
+  final List<Goal> goals;
 
   const Ledger({
     this.categories = const [],
@@ -193,6 +258,7 @@ class Ledger {
     this.dues = const [],
     this.payments = const [],
     this.reserve = 0,
+    this.goals = const [],
   });
 
   Ledger copyWith({
@@ -201,6 +267,7 @@ class Ledger {
     List<Due>? dues,
     List<Payment>? payments,
     double? reserve,
+    List<Goal>? goals,
   }) =>
       Ledger(
         categories: categories ?? this.categories,
@@ -208,6 +275,7 @@ class Ledger {
         dues: dues ?? this.dues,
         payments: payments ?? this.payments,
         reserve: reserve ?? this.reserve,
+        goals: goals ?? this.goals,
       );
 
   Map<String, dynamic> toJson() => {
@@ -217,6 +285,7 @@ class Ledger {
         'dues': dues.map((e) => e.toJson()).toList(),
         'payments': payments.map((e) => e.toJson()).toList(),
         'reserve': reserve,
+        'goals': goals.map((e) => e.toJson()).toList(),
       };
 
   factory Ledger.fromJson(Map<String, dynamic> j) {
@@ -228,6 +297,7 @@ class Ledger {
       dues: list('dues', Due.fromJson),
       payments: list('payments', Payment.fromJson),
       reserve: (j['reserve'] as num?)?.toDouble() ?? 0,
+      goals: list('goals', Goal.fromJson),
     );
   }
 

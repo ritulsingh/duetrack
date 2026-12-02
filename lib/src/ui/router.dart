@@ -4,6 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
+import 'widgets/voice_add.dart';
+import 'screens/goals_screen.dart';
+import 'screens/report_screen.dart';
+import 'screens/sms_screen.dart';
 import 'screens/spending_screen.dart';
 import 'screens/accounts_screen.dart';
 import 'screens/calendar_screen.dart';
@@ -34,7 +38,31 @@ final router = GoRouter(
     GoRoute(path: '/spending', builder: (_, _) => const SpendingScreen()),
     GoRoute(path: '/splash', builder: (_, _) => const SplashScreen()),
     GoRoute(path: '/welcome', builder: (_, _) => const WelcomeScreen()),
-    GoRoute(path: '/quick-add', builder: (_, _) => const QuickAddScreen()),
+    GoRoute(
+      path: '/quick-add',
+      builder: (_, s) {
+        final q = s.uri.queryParameters;
+        return QuickAddScreen(
+          amount: double.tryParse(q['amount'] ?? ''),
+          description: q['desc'],
+          date: DateTime.tryParse(q['date'] ?? ''),
+          via: q['via'],
+        );
+      },
+    ),
+    GoRoute(path: '/sms', builder: (_, _) => const SmsScreen()),
+    GoRoute(path: '/goals', builder: (_, _) => const GoalsScreen()),
+    GoRoute(
+      path: '/report',
+      builder: (_, s) {
+        final m = s.uri.queryParameters['month']?.split('-');
+        final now = DateTime.now();
+        final month = m != null && m.length == 2
+            ? DateTime(int.tryParse(m[0]) ?? now.year, int.tryParse(m[1]) ?? now.month)
+            : DateTime(now.year, now.month - 1);
+        return ReportScreen(month: month);
+      },
+    ),
     GoRoute(path: '/entry', builder: (_, _) => const EntryScreen()),
     GoRoute(path: '/account/:id', builder: (_, s) => AccountDetailScreen(id: s.pathParameters['id']!)),
     GoRoute(
@@ -109,6 +137,20 @@ Future<void> showAddMenu(BuildContext context) {
           padding: const EdgeInsets.only(bottom: 12),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             item(Icons.receipt_long_outlined, 'Expense', 'Add to your spending sheet', '/quick-add'),
+            ListTile(
+              contentPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 4),
+              leading: CircleAvatar(
+                radius: 22,
+                backgroundColor: cs.primary.withValues(alpha: .12),
+                child: Icon(Icons.mic_rounded, color: cs.primary),
+              ),
+              title: const Text('Say it', style: TextStyle(fontWeight: FontWeight.w700)),
+              subtitle: const Text('"250 Swiggy" and it\'s ready to add'),
+              onTap: () {
+                Navigator.pop(c);
+                addByVoice(context);
+              },
+            ),
             item(Icons.account_balance_outlined, 'Loan or card', 'Track an EMI, card bill or short loan', '/entry'),
           ]),
         ),
@@ -178,6 +220,8 @@ class _TabBar extends StatelessWidget {
                   label: 'Add',
                   child: GestureDetector(
                     onTap: onAdd,
+                    // Hold + to say an expense.
+                    onLongPress: () => addByVoice(context),
                     child: Container(
                       width: 48,
                       height: 48,
@@ -195,4 +239,15 @@ class _TabBar extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Listen, then open Add expense filled in with what was said.
+Future<void> addByVoice(BuildContext context) async {
+  final s = await listenForExpense(context);
+  if (s == null) return;
+  router.push(Uri(path: '/quick-add', queryParameters: {
+    'amount': '${s.amount}',
+    if (s.description.isNotEmpty) 'desc': s.description,
+    if (s.date != null) 'date': s.date!.toIso8601String(),
+  }).toString());
 }

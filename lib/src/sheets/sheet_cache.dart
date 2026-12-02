@@ -10,24 +10,27 @@ import 'sheets_api.dart';
 
 /// Whether sheets are being shown from saved data, and how many entries are
 /// waiting to be written once the phone is back online.
-typedef SheetSync = ({bool offline, int pending});
+typedef SheetSync = ({bool offline, int pending, DateTime? updatedAt});
 
 final sheetSyncProvider = NotifierProvider<SheetSyncNotifier, SheetSync>(SheetSyncNotifier.new);
 
 class SheetSyncNotifier extends Notifier<SheetSync> {
   @override
   SheetSync build() {
-    CachingSheetSource.pendingCount().then((n) => state = (offline: state.offline, pending: n));
-    return (offline: false, pending: 0);
+    CachingSheetSource.pendingCount().then((n) => setPending(n));
+    return (offline: false, pending: 0, updatedAt: null);
   }
 
   void setOffline(bool v) {
-    if (state.offline != v) state = (offline: v, pending: state.pending);
+    if (state.offline != v) state = (offline: v, pending: state.pending, updatedAt: state.updatedAt);
   }
 
   void setPending(int n) {
-    if (state.pending != n) state = (offline: state.offline, pending: n);
+    if (state.pending != n) state = (offline: state.offline, pending: n, updatedAt: state.updatedAt);
   }
+
+  /// Fresh data just came from Google.
+  void setFresh() => state = (offline: false, pending: state.pending, updatedAt: DateTime.now());
 }
 
 /// No connection (as opposed to Google saying no).
@@ -42,8 +45,17 @@ class CachingSheetSource implements SheetSource {
   final void Function(bool offline) onOffline;
   final void Function(int pending) onPending;
   final void Function() onSynced;
+  final void Function() onFresh;
 
-  CachingSheetSource(this.inner, {required this.onOffline, required this.onPending, required this.onSynced});
+  CachingSheetSource(
+    this.inner, {
+    required this.onOffline,
+    required this.onPending,
+    required this.onSynced,
+    this.onFresh = _none,
+  });
+
+  static void _none() {}
 
   static const _queueKey = 'duetrack.sheetQueue';
   static const _timeout = Duration(seconds: 15);
@@ -70,6 +82,7 @@ class CachingSheetSource implements SheetSource {
       final v = await fetch().timeout(_timeout);
       await p.setString(key, jsonEncode(toJson(v)));
       onOffline(false);
+      onFresh();
       unawaited(flush());
       return v;
     } catch (e) {
