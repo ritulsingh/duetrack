@@ -59,50 +59,61 @@ class _SpendSetupCardState extends ConsumerState<SpendSetupCard> {
       margin: const EdgeInsets.only(top: 12),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(18, 16, 18, 12),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            Container(
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(color: c.primaryContainer, borderRadius: BorderRadius.circular(10)),
-              child: Icon(Icons.receipt_long_rounded, size: 20, color: c.onPrimaryContainer),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 36,
+                  height: 36,
+                  decoration: BoxDecoration(color: c.primaryContainer, borderRadius: BorderRadius.circular(10)),
+                  child: Icon(Icons.receipt_long_rounded, size: 20, color: c.onPrimaryContainer),
+                ),
+                const SizedBox(width: 12),
+                const Expanded(
+                  child: Text('Track your spending too', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+                ),
+              ],
             ),
-            const SizedBox(width: 12),
-            const Expanded(child: Text('Track your spending too', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15))),
-          ]),
-          const SizedBox(height: 8),
-          Text(
-            signedIn
-                ? 'Get a simple spending sheet in your Google Drive. Add expenses here, see your monthly total, and log paid EMIs automatically.'
-                : 'Sign in with Google to keep a spending sheet: add expenses here, see your monthly total, and log paid EMIs automatically.',
-            style: TextStyle(color: c.onSurfaceVariant, fontSize: 13, height: 1.4),
-          ),
-          const SizedBox(height: 12),
-          Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
-            if (signedIn)
-              FilledButton(
-                style: FilledButton.styleFrom(minimumSize: const Size(0, 42)),
-                onPressed: _busy ? null : _create,
-                child: _busy
-                    ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                    : const Text('Create a sheet for me'),
-              )
-            else
-              FilledButton(
-                style: FilledButton.styleFrom(minimumSize: const Size(0, 42)),
-                onPressed: () => ref.read(googleAuthProvider.notifier).signIn(),
-                child: const Text('Sign in with Google'),
-              ),
-            if (signedIn)
-              TextButton(onPressed: () => context.go('/sheets'), child: const Text('Use my own sheet')),
-            if (widget.dismissible)
-              TextButton(
-                onPressed: () => ref.read(spendSetupHiddenProvider.notifier).hide(),
-                style: TextButton.styleFrom(foregroundColor: c.onSurfaceVariant),
-                child: const Text('Not now'),
-              ),
-          ]),
-        ]),
+            const SizedBox(height: 8),
+            Text(
+              signedIn
+                  ? 'Get a simple spending sheet in your Google Drive. Add expenses here, see your monthly total, and log paid EMIs automatically.'
+                  : 'Sign in with Google to keep a spending sheet: add expenses here, see your monthly total, and log paid EMIs automatically.',
+              style: TextStyle(color: c.onSurfaceVariant, fontSize: 13, height: 1.4),
+            ),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                if (signedIn)
+                  FilledButton(
+                    style: FilledButton.styleFrom(minimumSize: const Size(0, 42)),
+                    onPressed: _busy ? null : _create,
+                    child: _busy
+                        ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                        : const Text('Create a sheet for me'),
+                  )
+                else
+                  FilledButton(
+                    style: FilledButton.styleFrom(minimumSize: const Size(0, 42)),
+                    onPressed: () => ref.read(googleAuthProvider.notifier).signIn(),
+                    child: const Text('Sign in with Google'),
+                  ),
+                if (signedIn) TextButton(onPressed: () => context.go('/sheets'), child: const Text('Use my own sheet')),
+                if (widget.dismissible)
+                  TextButton(
+                    onPressed: () => ref.read(spendSetupHiddenProvider.notifier).hide(),
+                    style: TextButton.styleFrom(foregroundColor: c.onSurfaceVariant),
+                    child: const Text('Not now'),
+                  ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }

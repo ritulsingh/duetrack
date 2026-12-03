@@ -4,7 +4,14 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   final now = DateTime(2026, 12, 2);
-  final laptop = Goal(id: 'g1', name: 'Laptop', target: 60000, saved: 12000, deadline: DateTime(2027, 6, 30), createdAt: now);
+  final laptop = Goal(
+    id: 'g1',
+    name: 'Laptop',
+    target: 60000,
+    saved: 12000,
+    deadline: DateTime(2027, 6, 30),
+    createdAt: now,
+  );
 
   test('monthly plan to reach a goal in time', () {
     expect(laptop.left, 48000);

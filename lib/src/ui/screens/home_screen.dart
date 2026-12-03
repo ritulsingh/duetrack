@@ -463,8 +463,14 @@ class _ReportReady extends ConsumerWidget {
     return Card(
       margin: const EdgeInsets.only(top: 12),
       child: ListTile(
-        leading: CircleAvatar(backgroundColor: c.primaryContainer, child: Icon(Icons.summarize_outlined, color: c.onPrimaryContainer)),
-        title: Text('Your ${DateFormat('MMMM').format(last)} report is ready', style: const TextStyle(fontWeight: FontWeight.w700)),
+        leading: CircleAvatar(
+          backgroundColor: c.primaryContainer,
+          child: Icon(Icons.summarize_outlined, color: c.onPrimaryContainer),
+        ),
+        title: Text(
+          'Your ${DateFormat('MMMM').format(last)} report is ready',
+          style: const TextStyle(fontWeight: FontWeight.w700),
+        ),
         subtitle: const Text('Where your money went, EMIs paid, what\'s left'),
         trailing: IconButton(
           tooltip: 'Hide',

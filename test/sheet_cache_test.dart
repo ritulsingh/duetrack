@@ -46,13 +46,51 @@ class _FakeSource implements SheetSource {
 }
 
 void main() {
-  setUp(() => SharedPreferences.setMockInitialValues({}));
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    CachingSheetSource.resetSession();
+  });
+
+  test('opens instantly from saved data, then picks up newer rows', () async {
+    final fake = _FakeSource();
+    const tab = TabInfo('Log', 0);
+    void none(_) {}
+    // A previous run saved two rows.
+    await CachingSheetSource(fake, onOffline: none, onPending: none, onSynced: () {}).values('s', tab);
+    CachingSheetSource.resetSession(); // app restarted
+
+    // Meanwhile a row was added on the computer.
+    fake.rows.add(['2 December 2026', 'Lunch', '150']);
+    var changed = 0;
+    final src = CachingSheetSource(fake, onOffline: none, onPending: none, onSynced: () {}, onChanged: () => changed++);
+    expect((await src.values('s', tab)).length, 2, reason: 'saved copy, no waiting');
+    await Future<void>.delayed(Duration.zero);
+    await Future<void>.delayed(Duration.zero);
+    expect(changed, 1, reason: 'background refresh found the new row');
+    expect((await src.values('s', tab)).length, 3);
+  });
+
+  test('a write after a restart uses the current rows, not the saved ones', () async {
+    final fake = _FakeSource();
+    const tab = TabInfo('Log', 0);
+    void none(_) {}
+    await CachingSheetSource(fake, onOffline: none, onPending: none, onSynced: () {}).values('s', tab);
+    CachingSheetSource.resetSession();
+    fake.rows.add(['2 December 2026', 'Lunch', '150']);
+    final src = CachingSheetSource(fake, onOffline: none, onPending: none, onSynced: () {});
+    await src.ensureFresh('s', tab);
+    expect((await src.values('s', tab)).length, 3);
+  });
 
   test('shows saved data offline and syncs queued entries later', () async {
     final fake = _FakeSource();
     var offline = false, pending = 0, synced = 0;
-    final src = CachingSheetSource(fake,
-        onOffline: (v) => offline = v, onPending: (n) => pending = n, onSynced: () => synced++);
+    final src = CachingSheetSource(
+      fake,
+      onOffline: (v) => offline = v,
+      onPending: (n) => pending = n,
+      onSynced: () => synced++,
+    );
     const tab = TabInfo('Log', 0);
 
     // Online once, so the data is saved.

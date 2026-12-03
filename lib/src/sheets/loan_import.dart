@@ -16,6 +16,9 @@ class ImportedLoan {
   final double? totalPaid;
   final double? outstanding;
 
+  /// Marked paid off (or closed) in the sheet.
+  final bool paidOff;
+
   const ImportedLoan({
     required this.name,
     required this.principal,
@@ -28,6 +31,7 @@ class ImportedLoan {
     this.nextDue,
     this.totalPaid,
     this.outstanding,
+    this.paidOff = false,
   });
 
   /// Processing fee and other deductions: loan amount minus money received.
@@ -35,7 +39,8 @@ class ImportedLoan {
 }
 
 /// True when a tab looks like a loan tracker (loan name and EMI columns).
-bool isLoanTrackTab(SheetTable t) => _col(t, ['loan name']) != null && _col(t, ['emi amount', 'monthly emi', 'emi']) != null;
+bool isLoanTrackTab(SheetTable t) =>
+    _col(t, ['loan name']) != null && _col(t, ['emi amount', 'monthly emi', 'emi']) != null;
 
 int? _col(SheetTable t, List<String> names) {
   for (final n in names) {
@@ -58,8 +63,8 @@ DateTime? _date(String v) {
   return null;
 }
 
-/// Reads active loans from a loan tracker tab. Total rows and loans whose
-/// status is not active (closed, paid…) are skipped.
+/// Reads loans from a loan tracker tab: active ones, and ones marked paid
+/// off or closed (kept as history). Total rows and other statuses are skipped.
 List<ImportedLoan> parseLoanTrack(SheetTable t) {
   final name = _col(t, ['loan name']);
   final amount = _col(t, ['loan amount', 'principal']);
@@ -80,23 +85,28 @@ List<ImportedLoan> parseLoanTrack(SheetTable t) {
   for (final r in t.rows.where((r) => !r.slot)) {
     final n = cell(r, name);
     if (n.isEmpty || n.toLowerCase().startsWith('total')) continue;
-    if (status != null && cell(r, status).isNotEmpty && cell(r, status).toLowerCase() != 'active') continue;
+    final st = cell(r, status).toLowerCase();
+    final paidOff = ['paid', 'closed', 'complete', 'done', 'repaid'].any(st.contains);
+    if (st.isNotEmpty && st != 'active' && !paidOff) continue;
     final p = _num(cell(r, amount));
     final e = _num(cell(r, emi));
     if (p == null || e == null || e <= 0) continue;
-    out.add(ImportedLoan(
-      name: n,
-      principal: p,
-      emi: e,
-      received: _num(cell(r, received)),
-      annualRate: _num(cell(r, rate)),
-      tenure: _num(cell(r, tenure))?.round(),
-      paid: _num(cell(r, paid))?.round(),
-      start: _date(cell(r, start)),
-      nextDue: _date(cell(r, next)),
-      totalPaid: _num(cell(r, totalPaid)),
-      outstanding: _num(cell(r, outstanding)),
-    ));
+    out.add(
+      ImportedLoan(
+        name: n,
+        principal: p,
+        emi: e,
+        received: _num(cell(r, received)),
+        annualRate: _num(cell(r, rate)),
+        tenure: _num(cell(r, tenure))?.round(),
+        paid: _num(cell(r, paid))?.round(),
+        start: _date(cell(r, start)),
+        nextDue: _date(cell(r, next)),
+        totalPaid: _num(cell(r, totalPaid)),
+        outstanding: _num(cell(r, outstanding)),
+        paidOff: paidOff,
+      ),
+    );
   }
   return out;
 }

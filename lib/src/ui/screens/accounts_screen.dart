@@ -32,7 +32,11 @@ class _AccountsScreenState extends State<AccountsScreen> {
       appBar: AppBar(
         title: const Text('Loans'),
         actions: [
-          IconButton(tooltip: 'Calendar', icon: const Icon(Icons.calendar_month_outlined), onPressed: () => context.push('/calendar')),
+          IconButton(
+            tooltip: 'Calendar',
+            icon: const Icon(Icons.calendar_month_outlined),
+            onPressed: () => context.push('/calendar'),
+          ),
           const SizedBox(width: 8),
         ],
       ),
@@ -64,28 +68,58 @@ class _AccountsScreenState extends State<AccountsScreen> {
                 child: Card(
                   child: Padding(
                     padding: const EdgeInsets.all(18),
-                    child: Row(children: [
-                      _stat(context, 'Left on all loans', money(left.roundToDouble()), 'incl. future interest'),
-                      _stat(context, 'Every month', money(monthly.roundToDouble()), '${active.length} active'),
-                      _stat(context, 'Set aside', money(ledger.reserve), 'in Profile'),
-                    ]),
+                    child: Row(
+                      children: [
+                        _stat(context, 'Left on all loans', money(left.roundToDouble()), 'incl. future interest'),
+                        _stat(context, 'Every month', money(monthly.roundToDouble()), '${active.length} active'),
+                        _stat(context, 'Set aside', money(ledger.reserve), 'in Profile'),
+                      ],
+                    ),
                   ),
                 ),
               ),
               if (_type == null && _query.isEmpty && active.length > 1) ...[
                 const SectionHeader('Who you owe'),
-                FadeSlideIn(index: 1, child: Card(child: Padding(padding: const EdgeInsets.all(16), child: OwedDonut(ledger: ledger)))),
+                FadeSlideIn(
+                  index: 1,
+                  child: Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: OwedDonut(ledger: ledger),
+                    ),
+                  ),
+                ),
                 const SectionHeader('When they end'),
-                FadeSlideIn(index: 2, child: Card(child: Padding(padding: const EdgeInsets.all(16), child: PayoffTimeline(ledger: ledger)))),
+                FadeSlideIn(
+                  index: 2,
+                  child: Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: PayoffTimeline(ledger: ledger),
+                    ),
+                  ),
+                ),
                 const SectionHeader('EMIs over the next year'),
-                FadeSlideIn(index: 3, child: Card(child: Padding(padding: const EdgeInsets.all(16), child: MonthlyOutgoChart(ledger: ledger)))),
+                FadeSlideIn(
+                  index: 3,
+                  child: Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: MonthlyOutgoChart(ledger: ledger),
+                    ),
+                  ),
+                ),
               ],
               const SectionHeader('All loans'),
               if (ledger.accounts.length > 8)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 10),
                   child: TextField(
-                    decoration: const InputDecoration(hintText: 'Search', prefixIcon: Icon(Icons.search), isDense: true),
+                    decoration: const InputDecoration(
+                      hintText: 'Search',
+                      prefixIcon: Icon(Icons.search),
+                      isDense: true,
+                    ),
                     onChanged: (v) => setState(() => _query = v),
                   ),
                 ),
@@ -94,17 +128,27 @@ class _AccountsScreenState extends State<AccountsScreen> {
                   scrollDirection: Axis.horizontal,
                   padding: const EdgeInsets.only(bottom: 8),
                   child: Row(
-                    children: [_chip('All', null), for (final t in AccountType.values.where(types.contains)) _chip(t.label, t)],
+                    children: [
+                      _chip('All', null),
+                      for (final t in AccountType.values.where(types.contains)) _chip(t.label, t),
+                    ],
                   ),
                 ),
-              GroupCard(indent: 66, children: [for (final a in filter(active)) _AccountRow(ledger: ledger, account: a)]),
+              GroupCard(
+                indent: 66,
+                children: [for (final a in filter(active)) _AccountRow(ledger: ledger, account: a)],
+              ),
               if (finished.isNotEmpty) ...[
                 TextButton.icon(
                   onPressed: () => setState(() => _showDone = !_showDone),
                   icon: Icon(_showDone ? Icons.expand_less : Icons.expand_more),
                   label: Text('${_showDone ? 'Hide' : 'Show'} ${finished.length} paid off'),
                 ),
-                if (_showDone) GroupCard(indent: 66, children: [for (final a in filter(finished)) _AccountRow(ledger: ledger, account: a)]),
+                if (_showDone)
+                  GroupCard(
+                    indent: 66,
+                    children: [for (final a in filter(finished)) _AccountRow(ledger: ledger, account: a)],
+                  ),
               ],
             ],
           );
@@ -116,16 +160,22 @@ class _AccountsScreenState extends State<AccountsScreen> {
   Widget _stat(BuildContext context, String label, String value, String hint) {
     final c = Theme.of(context).colorScheme;
     return Expanded(
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(label, style: TextStyle(color: c.onSurfaceVariant, fontSize: 12)),
-        const SizedBox(height: 2),
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          alignment: Alignment.centerLeft,
-          child: Text(value, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 17, fontFeatures: tabular)),
-        ),
-        Text(hint, style: TextStyle(color: c.onSurfaceVariant, fontSize: 11)),
-      ]),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label, style: TextStyle(color: c.onSurfaceVariant, fontSize: 12)),
+          const SizedBox(height: 2),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              value,
+              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 17, fontFeatures: tabular),
+            ),
+          ),
+          Text(hint, style: TextStyle(color: c.onSurfaceVariant, fontSize: 11)),
+        ],
+      ),
     );
   }
 
@@ -205,7 +255,10 @@ class _AccountRow extends StatelessWidget {
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
-                      Text(money(left.roundToDouble()), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+                      Text(
+                        money(left.roundToDouble()),
+                        style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+                      ),
                       Text('left', style: TextStyle(color: c.onSurfaceVariant, fontSize: 12)),
                     ],
                   ),
@@ -316,46 +369,61 @@ class _AccountDetailScreenState extends ConsumerState<AccountDetailScreen> {
               Card(
                 child: Padding(
                   padding: const EdgeInsets.all(18),
-                  child: Row(children: [
-                    ProgressRing(
-                      value: total == 0 ? 0 : paidTotal / total,
-                      size: 96,
-                      stroke: 10,
-                      color: color,
-                      track: c.surfaceContainerHighest,
-                      child: Column(mainAxisSize: MainAxisSize.min, children: [
-                        Text('${total == 0 ? 0 : (paidTotal / total * 100).round()}%',
-                            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 20)),
-                        Text('paid', style: TextStyle(color: c.onSurfaceVariant, fontSize: 11)),
-                      ]),
-                    ),
-                    const SizedBox(width: 18),
-                    Expanded(
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text(isCard ? 'Bills left to pay' : 'Left to pay', style: TextStyle(color: c.onSurfaceVariant)),
-                        FittedBox(
-                          fit: BoxFit.scaleDown,
-                          alignment: Alignment.centerLeft,
-                          child: CountUp(
-                            value: left.roundToDouble(),
-                            format: (v) => money(v.roundToDouble()),
-                            style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w700, letterSpacing: -1),
-                          ),
+                  child: Row(
+                    children: [
+                      ProgressRing(
+                        value: total == 0 ? 0 : paidTotal / total,
+                        size: 96,
+                        stroke: 10,
+                        color: color,
+                        track: c.surfaceContainerHighest,
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              '${total == 0 ? 0 : (paidTotal / total * 100).round()}%',
+                              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 20),
+                            ),
+                            Text('paid', style: TextStyle(color: c.onSurfaceVariant, fontSize: 11)),
+                          ],
                         ),
-                        const SizedBox(height: 4),
-                        Text(
-                          [
-                            '${money(paidTotal.roundToDouble())} paid',
-                            if (!isCard && schedule.isNotEmpty) '${paidDues.length} of ${schedule.length} EMIs',
-                          ].join(' · '),
-                          style: TextStyle(color: c.onSurfaceVariant, fontSize: 13),
+                      ),
+                      const SizedBox(width: 18),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              isCard ? 'Bills left to pay' : 'Left to pay',
+                              style: TextStyle(color: c.onSurfaceVariant),
+                            ),
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerLeft,
+                              child: CountUp(
+                                value: left.roundToDouble(),
+                                format: (v) => money(v.roundToDouble()),
+                                style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w700, letterSpacing: -1),
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              [
+                                '${money(paidTotal.roundToDouble())} paid',
+                                if (!isCard && schedule.isNotEmpty) '${paidDues.length} of ${schedule.length} EMIs',
+                              ].join(' · '),
+                              style: TextStyle(color: c.onSurfaceVariant, fontSize: 13),
+                            ),
+                            if (!isCard && openDues.isNotEmpty)
+                              Text(
+                                'Ends ${shortDate(openDues.last.dueDate)}',
+                                style: TextStyle(color: color, fontWeight: FontWeight.w700, fontSize: 13),
+                              ),
+                          ],
                         ),
-                        if (!isCard && openDues.isNotEmpty)
-                          Text('Ends ${shortDate(openDues.last.dueDate)}',
-                              style: TextStyle(color: color, fontWeight: FontWeight.w700, fontSize: 13)),
-                      ]),
-                    ),
-                  ]),
+                      ),
+                    ],
+                  ),
                 ),
               ),
 
@@ -422,7 +490,12 @@ class _AccountDetailScreenState extends ConsumerState<AccountDetailScreen> {
 
               if (!isCard && schedule.length >= 3) ...[
                 const SectionHeader('Balance over time'),
-                Card(child: Padding(padding: const EdgeInsets.fromLTRB(8, 18, 18, 10), child: BalanceChart(ledger: ledger, account: account))),
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(8, 18, 18, 10),
+                    child: BalanceChart(ledger: ledger, account: account),
+                  ),
+                ),
               ],
 
               if (!isCard && openDues.length >= 2 && (account.emi ?? 0) > 0) ...[
@@ -443,15 +516,19 @@ class _AccountDetailScreenState extends ConsumerState<AccountDetailScreen> {
                           account.type == AccountType.shortTerm ? 'To repay' : 'Loan amount',
                           money(account.principal!),
                         ),
-                      if (account.processingFee != null) _fact(context, 'Processing fee', money(account.processingFee!)),
-                      if (account.receivedInBank != null) _fact(context, 'Received in bank', money(account.receivedInBank!)),
+                      if (account.processingFee != null)
+                        _fact(context, 'Processing fee', money(account.processingFee!)),
+                      if (account.receivedInBank != null)
+                        _fact(context, 'Received in bank', money(account.receivedInBank!)),
                       if (account.annualRate != null)
                         _fact(context, 'Interest rate', '${account.annualRate!.toStringAsFixed(2)}% a year'),
                       if (account.type == AccountType.loan && account.principal != null && dues.isNotEmpty)
                         _fact(
                           context,
                           'Total interest + fees',
-                          money(dues.fold(0.0, (s, d) => s + d.amount) - account.principal! + (account.processingFee ?? 0)),
+                          money(
+                            dues.fold(0.0, (s, d) => s + d.amount) - account.principal! + (account.processingFee ?? 0),
+                          ),
                           last: true,
                         ),
                     ],
@@ -593,34 +670,57 @@ class _PayExtraState extends State<_PayExtra> {
     return Card(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(18, 16, 18, 12),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            Expanded(child: Text('Pay extra now', style: TextStyle(color: c.onSurfaceVariant, fontSize: 13))),
-            Text(money(extra.roundToDouble()), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 18, fontFeatures: tabular)),
-          ]),
-          Slider(
-            value: extra,
-            max: max,
-            divisions: steps,
-            padding: const EdgeInsets.symmetric(vertical: 8),
-            onChanged: (v) => setState(() => _extra = v),
-          ),
-          if (extra == 0)
-            Text('Slide to see how much sooner ${a.name} ends.', style: TextStyle(color: c.onSurfaceVariant, fontSize: 13))
-          else ...[
-            Row(children: [
-              _result(context, closes ? 'Loan closes' : 'Ends', closes ? 'Now' : fmt.format(newEnd),
-                  closes ? 'instead of ${fmt.format(oldEnd)}' : '${res.monthsSaved} months sooner'),
-              _result(context, 'Interest saved', r == 0 ? '—' : money(res.interestSaved.roundToDouble()),
-                  r == 0 ? 'no interest rate set' : 'about'),
-            ]),
-            const SizedBox(height: 10),
-            Text(
-              'Total left now ${money(balance.roundToDouble())}. Check with ${a.name} first, as some lenders charge for paying early.',
-              style: TextStyle(color: c.onSurfaceVariant, fontSize: 11),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text('Pay extra now', style: TextStyle(color: c.onSurfaceVariant, fontSize: 13)),
+                ),
+                Text(
+                  money(extra.roundToDouble()),
+                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 18, fontFeatures: tabular),
+                ),
+              ],
             ),
+            Slider(
+              value: extra,
+              max: max,
+              divisions: steps,
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              onChanged: (v) => setState(() => _extra = v),
+            ),
+            if (extra == 0)
+              Text(
+                'Slide to see how much sooner ${a.name} ends.',
+                style: TextStyle(color: c.onSurfaceVariant, fontSize: 13),
+              )
+            else ...[
+              Row(
+                children: [
+                  _result(
+                    context,
+                    closes ? 'Loan closes' : 'Ends',
+                    closes ? 'Now' : fmt.format(newEnd),
+                    closes ? 'instead of ${fmt.format(oldEnd)}' : '${res.monthsSaved} months sooner',
+                  ),
+                  _result(
+                    context,
+                    'Interest saved',
+                    r == 0 ? '—' : money(res.interestSaved.roundToDouble()),
+                    r == 0 ? 'no interest rate set' : 'about',
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Text(
+                'Total left now ${money(balance.roundToDouble())}. Check with ${a.name} first, as some lenders charge for paying early.',
+                style: TextStyle(color: c.onSurfaceVariant, fontSize: 11),
+              ),
+            ],
           ],
-        ]),
+        ),
       ),
     );
   }
@@ -628,11 +728,17 @@ class _PayExtraState extends State<_PayExtra> {
   Widget _result(BuildContext context, String label, String value, String hint) {
     final c = Theme.of(context).colorScheme;
     return Expanded(
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(label, style: TextStyle(color: c.onSurfaceVariant, fontSize: 12)),
-        Text(value, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 17, color: Color(0xFF22A06B))),
-        Text(hint, style: TextStyle(color: c.onSurfaceVariant, fontSize: 11)),
-      ]),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label, style: TextStyle(color: c.onSurfaceVariant, fontSize: 12)),
+          Text(
+            value,
+            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 17, color: Color(0xFF22A06B)),
+          ),
+          Text(hint, style: TextStyle(color: c.onSurfaceVariant, fontSize: 11)),
+        ],
+      ),
     );
   }
 }
@@ -655,37 +761,44 @@ class _PaymentHistoryState extends State<_PaymentHistory> {
     final c = Theme.of(context).colorScheme;
     final list = widget.ledger.paymentsFor(widget.accountId);
     final shown = _all ? list : list.take(5).toList();
-    return Column(children: [
-      GroupCard(children: [
-        for (final p in shown)
-          ListTile(
-            leading: CircleAvatar(
-              radius: 18,
-              backgroundColor: c.primaryContainer,
-              child: Icon(Icons.check_rounded, size: 18, color: c.onPrimaryContainer),
-            ),
-            title: Text(money(p.amount), style: TextStyle(fontWeight: FontWeight.w700, fontFeatures: tabular)),
-            subtitle: Text([shortDate(p.paidOn), ?widget.ledger.due(p.dueId)?.title].join(' · ')),
-            trailing: Icon(Icons.edit_outlined, size: 18, color: c.onSurfaceVariant),
-            onTap: () => editPayment(context, p),
-          ),
-      ]),
-      if (list.length > 5)
-        TextButton(
-          onPressed: () => setState(() => _all = !_all),
-          child: Text(_all ? 'Show less' : 'Show all ${list.length}'),
+    return Column(
+      children: [
+        GroupCard(
+          children: [
+            for (final p in shown)
+              ListTile(
+                leading: CircleAvatar(
+                  radius: 18,
+                  backgroundColor: c.primaryContainer,
+                  child: Icon(Icons.check_rounded, size: 18, color: c.onPrimaryContainer),
+                ),
+                title: Text(
+                  money(p.amount),
+                  style: TextStyle(fontWeight: FontWeight.w700, fontFeatures: tabular),
+                ),
+                subtitle: Text([shortDate(p.paidOn), ?widget.ledger.due(p.dueId)?.title].join(' · ')),
+                trailing: Icon(Icons.edit_outlined, size: 18, color: c.onSurfaceVariant),
+                onTap: () => editPayment(context, p),
+              ),
+          ],
         ),
-    ]);
+        if (list.length > 5)
+          TextButton(
+            onPressed: () => setState(() => _all = !_all),
+            child: Text(_all ? 'Show less' : 'Show all ${list.length}'),
+          ),
+      ],
+    );
   }
 }
 
 /// Bottom sheet to change a payment's amount or day, or delete it.
 Future<void> editPayment(BuildContext context, Payment p) => showModalBottomSheet(
-      context: context,
-      useRootNavigator: true,
-      isScrollControlled: true,
-      builder: (_) => _PaymentEditor(payment: p),
-    );
+  context: context,
+  useRootNavigator: true,
+  isScrollControlled: true,
+  builder: (_) => _PaymentEditor(payment: p),
+);
 
 class _PaymentEditor extends ConsumerStatefulWidget {
   final Payment payment;
@@ -724,7 +837,9 @@ class _PaymentEditorState extends ConsumerState<_PaymentEditor> {
       context: context,
       builder: (c) => AlertDialog(
         title: const Text('Delete this payment?'),
-        content: Text('${money(widget.payment.amount)} on ${shortDate(widget.payment.paidOn)}. The EMI will show as unpaid again.'),
+        content: Text(
+          '${money(widget.payment.amount)} on ${shortDate(widget.payment.paidOn)}. The EMI will show as unpaid again.',
+        ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
           TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('Delete')),
@@ -743,39 +858,43 @@ class _PaymentEditorState extends ConsumerState<_PaymentEditor> {
       padding: EdgeInsets.fromLTRB(24, 0, 24, 16 + MediaQuery.viewInsetsOf(context).bottom),
       child: SafeArea(
         top: false,
-        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          const Text('Edit payment', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
-          const SizedBox(height: 16),
-          TextField(
-            controller: _amount,
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            decoration: const InputDecoration(labelText: 'Amount', prefixText: '₹ '),
-          ),
-          const SizedBox(height: 12),
-          OutlinedButton.icon(
-            style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(52), alignment: Alignment.centerLeft),
-            icon: const Icon(Icons.calendar_today_outlined),
-            label: Text('Paid on ${shortDate(_date)}'),
-            onPressed: () async {
-              final d = await showDatePicker(
-                context: context,
-                initialDate: _date,
-                firstDate: DateTime(2015),
-                lastDate: DateTime.now(),
-              );
-              if (d != null) setState(() => _date = d);
-            },
-          ),
-          const SizedBox(height: 16),
-          FilledButton(onPressed: _save, child: const Text('Save')),
-          const SizedBox(height: 4),
-          TextButton.icon(
-            onPressed: _delete,
-            style: TextButton.styleFrom(foregroundColor: c.error),
-            icon: const Icon(Icons.delete_outline),
-            label: const Text('Delete payment'),
-          ),
-        ]),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text('Edit payment', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 16),
+            TextField(
+              controller: _amount,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              decoration: const InputDecoration(labelText: 'Amount', prefixText: '₹ '),
+            ),
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(52), alignment: Alignment.centerLeft),
+              icon: const Icon(Icons.calendar_today_outlined),
+              label: Text('Paid on ${shortDate(_date)}'),
+              onPressed: () async {
+                final d = await showDatePicker(
+                  context: context,
+                  initialDate: _date,
+                  firstDate: DateTime(2015),
+                  lastDate: DateTime.now(),
+                );
+                if (d != null) setState(() => _date = d);
+              },
+            ),
+            const SizedBox(height: 16),
+            FilledButton(onPressed: _save, child: const Text('Save')),
+            const SizedBox(height: 4),
+            TextButton.icon(
+              onPressed: _delete,
+              style: TextButton.styleFrom(foregroundColor: c.error),
+              icon: const Icon(Icons.delete_outline),
+              label: const Text('Delete payment'),
+            ),
+          ],
+        ),
       ),
     );
   }

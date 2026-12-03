@@ -17,7 +17,12 @@ Future<void> showLoanClosed(BuildContext context, {required String name, require
     );
 
 /// The confetti moment, for any win.
-Future<void> showCelebration(BuildContext context, {required String title, required String message, IconData icon = Icons.emoji_events_rounded}) {
+Future<void> showCelebration(
+  BuildContext context, {
+  required String title,
+  required String message,
+  IconData icon = Icons.emoji_events_rounded,
+}) {
   HapticFeedback.heavyImpact();
   return showGeneralDialog(
     context: context,
@@ -28,7 +33,10 @@ Future<void> showCelebration(BuildContext context, {required String title, requi
     transitionDuration: const Duration(milliseconds: 350),
     transitionBuilder: (_, a, _, child) => FadeTransition(
       opacity: a,
-      child: ScaleTransition(scale: Tween(begin: .9, end: 1.0).animate(CurvedAnimation(parent: a, curve: Curves.easeOutBack)), child: child),
+      child: ScaleTransition(
+        scale: Tween(begin: .9, end: 1.0).animate(CurvedAnimation(parent: a, curve: Curves.easeOutBack)),
+        child: child,
+      ),
     ),
     pageBuilder: (context, _, _) => _Celebration(title: title, message: message, icon: icon),
   );
@@ -57,50 +65,62 @@ class _CelebrationState extends State<_Celebration> with SingleTickerProviderSta
   @override
   Widget build(BuildContext context) {
     final c = Theme.of(context).colorScheme;
-    return Stack(children: [
-      Positioned.fill(
-        child: IgnorePointer(
-          child: AnimatedBuilder(animation: _c, builder: (_, _) => CustomPaint(painter: _ConfettiPainter(_bits, _c.value))),
-        ),
-      ),
-      Center(
-        child: Material(
-          color: c.surfaceContainerLow,
-          borderRadius: BorderRadius.circular(28),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(28, 28, 28, 18),
-            child: SizedBox(
-              width: 280,
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                Container(
-                  width: 76,
-                  height: 76,
-                  decoration: const BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: LinearGradient(colors: [brand, brandAccent], begin: Alignment.topLeft, end: Alignment.bottomRight),
-                  ),
-                  child: Icon(widget.icon, color: Colors.white, size: 40),
-                ),
-                const SizedBox(height: 18),
-                Text(widget.title,
-                    textAlign: TextAlign.center, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, letterSpacing: -.3)),
-                const SizedBox(height: 8),
-                Text(
-                  widget.message,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: c.onSurfaceVariant, height: 1.4),
-                ),
-                const SizedBox(height: 20),
-                FilledButton(
-                  onPressed: () => Navigator.of(context).pop(),
-                  child: const Text('Nice!'),
-                ),
-              ]),
+    return Stack(
+      children: [
+        Positioned.fill(
+          child: IgnorePointer(
+            child: AnimatedBuilder(
+              animation: _c,
+              builder: (_, _) => CustomPaint(painter: _ConfettiPainter(_bits, _c.value)),
             ),
           ),
         ),
-      ),
-    ]);
+        Center(
+          child: Material(
+            color: c.surfaceContainerLow,
+            borderRadius: BorderRadius.circular(28),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(28, 28, 28, 18),
+              child: SizedBox(
+                width: 280,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 76,
+                      height: 76,
+                      decoration: const BoxDecoration(
+                        shape: BoxShape.circle,
+                        gradient: LinearGradient(
+                          colors: [brand, brandAccent],
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                        ),
+                      ),
+                      child: Icon(widget.icon, color: Colors.white, size: 40),
+                    ),
+                    const SizedBox(height: 18),
+                    Text(
+                      widget.title,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, letterSpacing: -.3),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      widget.message,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: c.onSurfaceVariant, height: 1.4),
+                    ),
+                    const SizedBox(height: 20),
+                    FilledButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Nice!')),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
   }
 }
 
@@ -108,13 +128,13 @@ class _Bit {
   final double x, delay, speed, spin, size, sway;
   final Color color;
   _Bit(math.Random r)
-      : x = r.nextDouble(),
-        delay = r.nextDouble() * .35,
-        speed = .7 + r.nextDouble() * .6,
-        spin = (r.nextDouble() - .5) * 14,
-        size = 6 + r.nextDouble() * 7,
-        sway = (r.nextDouble() - .5) * .12,
-        color = chartPalette[r.nextInt(8)];
+    : x = r.nextDouble(),
+      delay = r.nextDouble() * .35,
+      speed = .7 + r.nextDouble() * .6,
+      spin = (r.nextDouble() - .5) * 14,
+      size = 6 + r.nextDouble() * 7,
+      sway = (r.nextDouble() - .5) * .12,
+      color = chartPalette[r.nextInt(8)];
 }
 
 class _ConfettiPainter extends CustomPainter {
@@ -134,7 +154,10 @@ class _ConfettiPainter extends CustomPainter {
       canvas.translate(x, y);
       canvas.rotate(p * b.spin);
       canvas.drawRRect(
-        RRect.fromRectAndRadius(Rect.fromCenter(center: Offset.zero, width: b.size, height: b.size * .55), const Radius.circular(2)),
+        RRect.fromRectAndRadius(
+          Rect.fromCenter(center: Offset.zero, width: b.size, height: b.size * .55),
+          const Radius.circular(2),
+        ),
         Paint()..color = b.color.withValues(alpha: fade),
       );
       canvas.restore();

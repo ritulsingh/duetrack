@@ -29,10 +29,12 @@ class LocalLedgerRepository implements LedgerRepository {
     await prefs.setString(_key, jsonEncode(ledger.toJson()));
   }
 
-  Ledger _starter() => const Ledger(categories: [
-        Category(id: 'cat-personal', name: 'Personal finance'),
-        Category(id: 'cat-family', name: 'Friends & family'),
-      ]);
+  Ledger _starter() => const Ledger(
+    categories: [
+      Category(id: 'cat-personal', name: 'Personal finance'),
+      Category(id: 'cat-family', name: 'Friends & family'),
+    ],
+  );
 }
 
 /// When this phone's copy of the ledger last changed (ms since epoch).
@@ -48,4 +50,3 @@ class LedgerStamp {
     return v;
   }
 }
-

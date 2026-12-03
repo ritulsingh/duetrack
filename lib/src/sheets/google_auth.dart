@@ -83,9 +83,9 @@ class GoogleAuth extends Notifier<GoogleAuthState> {
   }
 
   Future<void> _ensureInit() => _init ??= GoogleSignIn.instance.initialize(
-        clientId: Platform.isIOS ? iosClientId : null,
-        serverClientId: webClientId.isEmpty ? null : webClientId,
-      );
+    clientId: Platform.isIOS ? iosClientId : null,
+    serverClientId: webClientId.isEmpty ? null : webClientId,
+  );
 
   Future<void> _remember(GoogleProfile? p) async {
     final prefs = await SharedPreferences.getInstance();
@@ -110,7 +110,12 @@ class GoogleAuth extends Notifier<GoogleAuthState> {
       await _signInToCloud(a.authentication.idToken, authz.accessToken);
     } on GoogleSignInException catch (e) {
       if (e.code == GoogleSignInExceptionCode.canceled) return;
-      state = GoogleAuthState(configured: true, profile: state.profile, error: e.description ?? e.code.name);
+      state = GoogleAuthState(
+        configured: true,
+        profile: state.profile,
+        error: 'Sign-in did not finish. Check your internet and try again.',
+      );
+      debugPrint('Google sign-in failed: ${e.code} ${e.description}');
     }
   }
 
@@ -139,11 +144,16 @@ class GoogleAuth extends Notifier<GoogleAuthState> {
       await fb.FirebaseAuth.instance.signInWithCredential(cred);
     } catch (e) {
       debugPrint('Cloud sign-in failed: $e');
-      state = GoogleAuthState(configured: true, profile: state.profile, error: 'Cloud backup could not start: $e');
+      state = GoogleAuthState(
+        configured: true,
+        profile: state.profile,
+        error: 'Signed in, but cloud backup could not start. It will try again next time.',
+      );
     }
   }
 
-  GoogleSignInAuthorizationClient get _client => _account?.authorizationClient ?? GoogleSignIn.instance.authorizationClient;
+  GoogleSignInAuthorizationClient get _client =>
+      _account?.authorizationClient ?? GoogleSignIn.instance.authorizationClient;
 
   /// Asks for a Sheets token for the saved account. With no live account
   /// object (Android after a restart) this goes to the platform directly with

@@ -6,6 +6,8 @@ import '../../data/models.dart';
 import '../../data/store.dart';
 import '../theme.dart';
 import '../../sheets/google_auth.dart';
+import '../../sheets/sheet_cache.dart';
+import '../../sheets/sheets_api.dart';
 import '../../sheets/spend_log.dart';
 import 'motion.dart';
 
@@ -22,7 +24,10 @@ class LedgerView extends ConsumerWidget {
           data: (l) => builder(context, l),
           loading: () => const SkeletonList(),
           error: (e, _) => Center(
-            child: Padding(padding: const EdgeInsets.all(24), child: Text('Could not load your data.\n$e')),
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Text('Could not load your data.\n${friendlyError(e)}', textAlign: TextAlign.center),
+            ),
           ),
         );
   }
@@ -116,7 +121,12 @@ class LenderAvatar extends StatelessWidget {
       decoration: BoxDecoration(color: c.surfaceContainerHigh, shape: BoxShape.circle),
       child: Text(
         letter,
-        style: TextStyle(color: c.onSurface, fontWeight: FontWeight.w700, fontSize: size * .4, decoration: TextDecoration.none),
+        style: TextStyle(
+          color: c.onSurface,
+          fontWeight: FontWeight.w700,
+          fontSize: size * .4,
+          decoration: TextDecoration.none,
+        ),
       ),
     );
     return heroTag == null ? badge : Hero(tag: heroTag!, child: badge);
@@ -151,36 +161,51 @@ Future<void> quickPay(BuildContext context, WidgetRef ref, Ledger ledger, Due du
         return SafeArea(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
-            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Row(children: [
-                LenderAvatar(account?.name ?? '?', size: 44),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(account?.name ?? 'Payment', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
-                    Text(due.title, style: TextStyle(color: cs.onSurfaceVariant, fontSize: 13)),
-                  ]),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    LenderAvatar(account?.name ?? '?', size: 44),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            account?.name ?? 'Payment',
+                            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
+                          ),
+                          Text(due.title, style: TextStyle(color: cs.onSurfaceVariant, fontSize: 13)),
+                        ],
+                      ),
+                    ),
+                    Text(
+                      money(left),
+                      style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 20, fontFeatures: tabular),
+                    ),
+                  ],
                 ),
-                Text(money(left), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 20, fontFeatures: tabular)),
-              ]),
-              if (canLog) ...[
-                const SizedBox(height: 8),
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Also add to my spending sheet'),
-                  value: logIt,
-                  onChanged: (v) => set(() => logIt = v),
+                if (canLog) ...[
+                  const SizedBox(height: 8),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Also add to my spending sheet'),
+                    value: logIt,
+                    onChanged: (v) => set(() => logIt = v),
+                  ),
+                ] else
+                  const SizedBox(height: 16),
+                FilledButton.icon(
+                  onPressed: () => Navigator.pop(c, true),
+                  icon: const Icon(Icons.check_rounded),
+                  label: const Text('Mark as paid today'),
                 ),
-              ] else
-                const SizedBox(height: 16),
-              FilledButton.icon(
-                onPressed: () => Navigator.pop(c, true),
-                icon: const Icon(Icons.check_rounded),
-                label: const Text('Mark as paid today'),
-              ),
-              const SizedBox(height: 4),
-              TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
-            ]),
+                const SizedBox(height: 4),
+                TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
+              ],
+            ),
           ),
         );
       },
@@ -211,13 +236,21 @@ Future<({LogTarget target, int row, List<int> columns})?> _logEmi(
   try {
     final target = await findSpendLog(ref);
     if (target == null) {
-      messenger.showSnackBar(const SnackBar(content: Text('No spending log found in your sheets, so it was not added there.')));
+      messenger.showSnackBar(
+        const SnackBar(content: Text('No spending log found in your sheets, so it was not added there.')),
+      );
       return null;
     }
-    final w = await addExpense(ref, target, amount: amount, description: '${account?.name ?? 'Loan'} EMI', category: 'EMI');
+    final w = await addExpense(
+      ref,
+      target,
+      amount: amount,
+      description: '${account?.name ?? 'Loan'} EMI',
+      category: 'EMI',
+    );
     return (target: target, row: w.row, columns: w.columns);
   } catch (e) {
-    messenger.showSnackBar(SnackBar(content: Text('Paid, but could not add it to your sheet: $e')));
+    messenger.showSnackBar(SnackBar(content: Text('Paid, but could not add it to your sheet. ${friendlyError(e)}')));
     return null;
   }
 }
@@ -229,11 +262,13 @@ Future<void> swipePay(BuildContext context, WidgetRef ref, Ledger ledger, Due du
   final left = ledger.remainingFor(due);
   final before = {for (final p in ledger.payments) p.id};
   final store = ref.read(ledgerProvider.notifier);
+  final container = ProviderScope.containerOf(context, listen: false);
   await store.markPaid(due.id);
   if (!context.mounted) return;
   showPaidBurst(context, '${money(left)} paid · ${account?.name ?? ''}');
   final added =
-      ref.read(ledgerProvider).value?.payments.where((p) => !before.contains(p.id)).map((p) => p.id).toList() ?? const [];
+      ref.read(ledgerProvider).value?.payments.where((p) => !before.contains(p.id)).map((p) => p.id).toList() ??
+      const [];
   final logged = ref.read(googleAuthProvider).signedIn && hasSpendLog(ref) && await EmiLogPref.get() && context.mounted
       ? await _logEmi(context, ref, account, left)
       : null;
@@ -245,13 +280,15 @@ Future<void> swipePay(BuildContext context, WidgetRef ref, Ledger ledger, Due du
         content: Text(
           '${account?.name ?? 'Payment'} marked paid${logged == null ? '' : ' · added to ${logged.target.tab.title}'}',
         ),
+        duration: const Duration(seconds: 6),
+        persist: false,
         action: SnackBarAction(
           label: 'Undo',
           onPressed: () async {
             for (final id in added) {
               await store.deletePayment(id);
             }
-            if (logged != null) await clearCells(ref, logged.target, logged.row, logged.columns);
+            if (logged != null) await clearCells(container, logged.target, logged.row, logged.columns);
           },
         ),
       ),
@@ -320,7 +357,10 @@ class DueTile extends ConsumerWidget {
                       children: [
                         TextSpan(
                           text: paid ? 'Paid' : dueWhen(due.dueDate),
-                          style: TextStyle(color: paid ? Colors.green.shade600 : whenColor, fontWeight: FontWeight.w600),
+                          style: TextStyle(
+                            color: paid ? Colors.green.shade600 : whenColor,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                         TextSpan(text: showAccount ? ' · ${due.title}' : ' · ${shortDate(due.dueDate)}'),
                       ],
@@ -371,7 +411,10 @@ class DueTile extends ConsumerWidget {
           margin: flat ? EdgeInsets.zero : const EdgeInsets.only(bottom: 8),
           padding: const EdgeInsets.symmetric(horizontal: 22),
           alignment: Alignment.centerLeft,
-          decoration: BoxDecoration(color: const Color(0xFF22A06B), borderRadius: flat ? null : BorderRadius.circular(20)),
+          decoration: BoxDecoration(
+            color: const Color(0xFF22A06B),
+            borderRadius: flat ? null : BorderRadius.circular(20),
+          ),
           child: const Row(
             children: [
               Icon(Icons.check_circle_rounded, color: Colors.white),
@@ -402,7 +445,11 @@ class GroupCard extends StatelessWidget {
       children: [
         for (var i = 0; i < children.length; i++) ...[
           if (i > 0)
-            Divider(height: 1, indent: indent, color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: .6)),
+            Divider(
+              height: 1,
+              indent: indent,
+              color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: .6),
+            ),
           children[i],
         ],
       ],
@@ -410,9 +457,46 @@ class GroupCard extends StatelessWidget {
   );
 }
 
+/// Turns any error into a short sentence a person can act on.
+String friendlyError(Object e) {
+  if (isNetworkError(e)) return "You're offline. Check your internet and try again.";
+  if (e is SheetsException) return e.message;
+  if (e is StateError) return e.message;
+  debugPrint('Unexpected error: $e');
+  return 'Something went wrong. Try again.';
+}
+
 void showError(BuildContext context, Object e) {
-  final msg = e is StateError ? e.message : 'Something went wrong. Try again.';
-  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(friendlyError(e))));
+}
+
+/// A full-screen problem with a Try again button.
+class ErrorState extends StatelessWidget {
+  final String title;
+  final Object error;
+  final VoidCallback? onRetry;
+  final IconData icon;
+  const ErrorState({
+    super.key,
+    required this.title,
+    required this.error,
+    this.onRetry,
+    this.icon = Icons.cloud_off_rounded,
+  });
+
+  @override
+  Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      EmptyState(icon: icon, title: title, message: friendlyError(error)),
+      if (onRetry != null)
+        OutlinedButton.icon(
+          onPressed: onRetry,
+          icon: const Icon(Icons.refresh_rounded),
+          label: const Text('Try again'),
+        ),
+    ],
+  );
 }
 
 double? parseAmount(String s) {

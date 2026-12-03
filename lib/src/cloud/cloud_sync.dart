@@ -72,26 +72,31 @@ class CloudSync extends Notifier<CloudState> {
       state = CloudState(CloudStatus.offline, email: user.email, error: '$e');
     }
     // Live updates: another phone saved something newer.
-    _docSub = _doc(user.uid).snapshots(includeMetadataChanges: true).listen((snap) async {
-      if (snap.metadata.hasPendingWrites) {
-        state = CloudState(CloudStatus.syncing, email: user.email);
-        return;
-      }
-      final data = snap.data();
-      if (data != null) {
-        final cloudStamp = (data['updatedAt'] as num?)?.toInt() ?? 0;
-        if (cloudStamp > await LedgerStamp.get()) {
-          await _ledger.replaceFromCloud(_parse(data), cloudStamp);
-        }
-      }
-      state = CloudState(
-        snap.metadata.isFromCache ? CloudStatus.offline : CloudStatus.synced,
-        email: user.email,
-        lastSynced: snap.metadata.isFromCache ? state.lastSynced : DateTime.now(),
-      );
-    }, onError: (Object e) {
-      state = CloudState(CloudStatus.error, email: user.email, error: '$e');
-    });
+    _docSub = _doc(user.uid)
+        .snapshots(includeMetadataChanges: true)
+        .listen(
+          (snap) async {
+            if (snap.metadata.hasPendingWrites) {
+              state = CloudState(CloudStatus.syncing, email: user.email);
+              return;
+            }
+            final data = snap.data();
+            if (data != null) {
+              final cloudStamp = (data['updatedAt'] as num?)?.toInt() ?? 0;
+              if (cloudStamp > await LedgerStamp.get()) {
+                await _ledger.replaceFromCloud(_parse(data), cloudStamp);
+              }
+            }
+            state = CloudState(
+              snap.metadata.isFromCache ? CloudStatus.offline : CloudStatus.synced,
+              email: user.email,
+              lastSynced: snap.metadata.isFromCache ? state.lastSynced : DateTime.now(),
+            );
+          },
+          onError: (Object e) {
+            state = CloudState(CloudStatus.error, email: user.email, error: '$e');
+          },
+        );
   }
 
   Future<void> _link(User user) async {
@@ -123,14 +128,10 @@ class CloudSync extends Notifier<CloudState> {
     await prefs.setString(_linkedKey, user.uid);
   }
 
-  Ledger _parse(Map<String, dynamic> data) =>
-      Ledger.fromJson(Map<String, dynamic>.from(data['ledger'] as Map));
+  Ledger _parse(Map<String, dynamic> data) => Ledger.fromJson(Map<String, dynamic>.from(data['ledger'] as Map));
 
-  Future<void> _write(String uid, Ledger ledger, int stamp) => _doc(uid).set({
-        'ledger': ledger.toJson(),
-        'updatedAt': stamp,
-        'device': Platform.operatingSystem,
-      });
+  Future<void> _write(String uid, Ledger ledger, int stamp) =>
+      _doc(uid).set({'ledger': ledger.toJson(), 'updatedAt': stamp, 'device': Platform.operatingSystem});
 
   /// Uploads a change made on this phone. Firestore queues it while offline
   /// and sends it when the connection is back.

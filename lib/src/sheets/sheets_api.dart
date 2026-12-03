@@ -76,7 +76,8 @@ class ApiSheetSource implements SheetSource {
         403 => 'Your Google account does not have access to this sheet. Ask the owner to share it with you.',
         404 => 'Sheet not found. Check the link.',
         429 => 'Google is limiting requests. Wait a minute and try again.',
-        _ => 'Google Sheets error ${res.statusCode}.',
+        400 => 'Google Sheets could not save that. Check the sheet is still set up the same way.',
+        _ => 'Google Sheets is having trouble right now. Try again in a minute.',
       });
     }
     throw const SheetsException('Sign in again to continue.');
@@ -85,40 +86,49 @@ class ApiSheetSource implements SheetSource {
   /// Makes a new spreadsheet in the user's Drive with one tab and a bold,
   /// frozen header row. Returns its id.
   Future<String> create({required String title, required String tab, required List<String> header}) async {
-    final j = await _send('POST', Uri.parse(_base), body: {
-      'properties': {'title': title},
-      'sheets': [
-        {
-          'properties': {
-            'title': tab,
-            'gridProperties': {'frozenRowCount': 1},
-          },
-          'data': [
-            {
-              'startRow': 0,
-              'startColumn': 0,
-              'rowData': [
-                {
-                  'values': [
-                    for (final h in header)
-                      {
-                        'userEnteredValue': {'stringValue': h},
-                        'userEnteredFormat': {'textFormat': {'bold': true}},
-                      },
-                  ],
-                },
-              ],
+    final j = await _send(
+      'POST',
+      Uri.parse(_base),
+      body: {
+        'properties': {'title': title},
+        'sheets': [
+          {
+            'properties': {
+              'title': tab,
+              'gridProperties': {'frozenRowCount': 1},
             },
-          ],
-        },
-      ],
-    });
+            'data': [
+              {
+                'startRow': 0,
+                'startColumn': 0,
+                'rowData': [
+                  {
+                    'values': [
+                      for (final h in header)
+                        {
+                          'userEnteredValue': {'stringValue': h},
+                          'userEnteredFormat': {
+                            'textFormat': {'bold': true},
+                          },
+                        },
+                    ],
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    );
     return j['spreadsheetId'] as String;
   }
 
   @override
   Future<SpreadsheetInfo> info(String id) async {
-    final j = await _send('GET', Uri.parse('$_base/$id?fields=properties.title,sheets.properties(sheetId,title,hidden)'));
+    final j = await _send(
+      'GET',
+      Uri.parse('$_base/$id?fields=properties.title,sheets.properties(sheetId,title,hidden)'),
+    );
     final tabs = [
       for (final s in (j['sheets'] as List? ?? const []))
         if ((s['properties']['hidden'] as bool?) != true)
@@ -144,18 +154,22 @@ class ApiSheetSource implements SheetSource {
   @override
   Future<void> writeCells(String id, TabInfo tab, int row, Map<int, String> cells) async {
     if (cells.isEmpty) return;
-    await _send('POST', Uri.parse('$_base/$id/values:batchUpdate'), body: {
-      'valueInputOption': 'USER_ENTERED',
-      'data': [
-        for (final e in cells.entries)
-          {
-            'range': '${_quote(tab.title)}!${columnLetter(e.key)}$row',
-            'values': [
-              [e.value],
-            ],
-          },
-      ],
-    });
+    await _send(
+      'POST',
+      Uri.parse('$_base/$id/values:batchUpdate'),
+      body: {
+        'valueInputOption': 'USER_ENTERED',
+        'data': [
+          for (final e in cells.entries)
+            {
+              'range': '${_quote(tab.title)}!${columnLetter(e.key)}$row',
+              'values': [
+                [e.value],
+              ],
+            },
+        ],
+      },
+    );
   }
 
   static String _quote(String title) => "'${title.replaceAll("'", "''")}'";
@@ -174,17 +188,22 @@ class PublicSheetSource implements SheetSource {
     }
     final body = utf8.decode(res.bodyBytes);
     final tabs = [
-      for (final m in RegExp(r'items\.push\(\{name: "((?:[^"\\]|\\.)*)", pageUrl: "[^"]*", gid: "(\d+)"').allMatches(body))
+      for (final m in RegExp(
+        r'items\.push\(\{name: "((?:[^"\\]|\\.)*)", pageUrl: "[^"]*", gid: "(\d+)"',
+      ).allMatches(body))
         TabInfo(_unescape(m.group(1)!), int.parse(m.group(2)!)),
     ];
     if (tabs.isEmpty) throw const SheetsException('Could not read this sheet. Is it shared as "Anyone with the link"?');
-    final title = RegExp(r'<title>(.*?) - Google (?:Drive|Sheets)</title>').firstMatch(body)?.group(1) ?? 'Shared sheet';
+    final title =
+        RegExp(r'<title>(.*?) - Google (?:Drive|Sheets)</title>').firstMatch(body)?.group(1) ?? 'Shared sheet';
     return SpreadsheetInfo(id, _unescape(title), tabs);
   }
 
   @override
   Future<List<List<String>>> values(String id, TabInfo tab) async {
-    final res = await http.get(Uri.parse('https://docs.google.com/spreadsheets/d/$id/export?format=csv&gid=${tab.gid}'));
+    final res = await http.get(
+      Uri.parse('https://docs.google.com/spreadsheets/d/$id/export?format=csv&gid=${tab.gid}'),
+    );
     if (res.statusCode != 200) throw const SheetsException('Could not load this tab.');
     return parseCsv(utf8.decode(res.bodyBytes));
   }

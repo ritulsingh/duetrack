@@ -110,7 +110,7 @@ class _QuickAddScreenState extends ConsumerState<QuickAddScreen> {
       });
       if (_desc.text.isNotEmpty) _onDescription(_desc.text);
     } catch (e) {
-      if (mounted) setState(() => _problem = 'Could not open your sheet: $e');
+      if (mounted) setState(() => _problem = 'Could not open your sheet. ${friendlyError(e)}');
     }
   }
 
@@ -133,7 +133,16 @@ class _QuickAddScreenState extends ConsumerState<QuickAddScreen> {
     if (v == null || v <= 0 || t == null) return;
     setState(() => _saving = true);
     try {
-      await addExpense(ref, t, amount: v, description: _desc.text.trim(), category: _cat, date: _date, extra: _extra);
+      final container = ProviderScope.containerOf(context, listen: false);
+      final w = await addExpense(
+        ref,
+        t,
+        amount: v,
+        description: _desc.text.trim(),
+        category: _cat,
+        date: _date,
+        extra: _extra,
+      );
       for (final col in _extraCols) {
         final pick = _extra[col.index];
         if (pick != null) await LastCategoryPref.setFor(col.header, pick);
@@ -142,9 +151,27 @@ class _QuickAddScreenState extends ConsumerState<QuickAddScreen> {
       if (_cat != null) await LastCategoryPref.set(_cat!);
       HapticFeedback.mediumImpact();
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Added ${money(v)}${_cat == null ? '' : ' · $_cat'} to ${t.tab.title}')),
-      );
+      final messenger = ScaffoldMessenger.of(context);
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text('Added ${money(v)}${_cat == null ? '' : ' · $_cat'} to ${t.tab.title}'),
+            duration: const Duration(seconds: 6),
+            persist: false,
+            action: SnackBarAction(
+              label: 'Undo',
+              onPressed: () async {
+                try {
+                  await clearCells(container, t, w.row, w.columns);
+                  messenger.showSnackBar(SnackBar(content: Text('Removed ${money(v)} from ${t.tab.title}')));
+                } catch (e) {
+                  messenger.showSnackBar(SnackBar(content: Text('Could not undo. ${friendlyError(e)}')));
+                }
+              },
+            ),
+          ),
+        );
       context.pop(true);
     } catch (e) {
       if (mounted) {
@@ -170,7 +197,9 @@ class _QuickAddScreenState extends ConsumerState<QuickAddScreen> {
   void _allFields() {
     final t = _target;
     if (t == null) return;
-    context.pushReplacement(Uri(path: '/sheet/${t.sheetId}/row', queryParameters: {'tab': t.tab.title, 'gid': '${t.tab.gid}'}).toString());
+    context.pushReplacement(
+      Uri(path: '/sheet/${t.sheetId}/row', queryParameters: {'tab': t.tab.title, 'gid': '${t.tab.gid}'}).toString(),
+    );
   }
 
   @override
@@ -202,17 +231,26 @@ class _QuickAddScreenState extends ConsumerState<QuickAddScreen> {
       body: _problem != null
           ? ListView(padding: const EdgeInsets.all(16), children: const [SpendSetupCard()])
           : _target == null
-              ? const SkeletonList(rows: 4, header: false)
-              : Column(children: [
-                  Expanded(
-                    child: ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 20), children: [
-                      const Tip('quickadd', 'Type what it was, like "Swiggy" or "Uber", and the category is picked for you. Or tap the mic and just say it.'),
+          ? const SkeletonList(rows: 4, header: false)
+          : Column(
+              children: [
+                Expanded(
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
+                    children: [
+                      const Tip(
+                        'quickadd',
+                        'Type what it was, like "Swiggy" or "Uber", and the category is picked for you. Or tap the mic and just say it.',
+                      ),
                       // Amount, centred with the ₹ right beside it
                       Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         crossAxisAlignment: CrossAxisAlignment.center,
                         children: [
-                          Text('₹', style: TextStyle(fontSize: 34, fontWeight: FontWeight.w700, color: c.onSurfaceVariant)),
+                          Text(
+                            '₹',
+                            style: TextStyle(fontSize: 34, fontWeight: FontWeight.w700, color: c.onSurfaceVariant),
+                          ),
                           const SizedBox(width: 6),
                           IntrinsicWidth(
                             child: ConstrainedBox(
@@ -223,7 +261,12 @@ class _QuickAddScreenState extends ConsumerState<QuickAddScreen> {
                                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
                                 inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))],
                                 onChanged: (_) => setState(() {}),
-                                style: TextStyle(fontSize: 48, fontWeight: FontWeight.w800, letterSpacing: -1, fontFeatures: tabular),
+                                style: TextStyle(
+                                  fontSize: 48,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: -1,
+                                  fontFeatures: tabular,
+                                ),
                                 decoration: const InputDecoration(
                                   hintText: '0',
                                   filled: false,
@@ -251,76 +294,101 @@ class _QuickAddScreenState extends ConsumerState<QuickAddScreen> {
                       ),
                       const SizedBox(height: 20),
                       // Category
-                      Row(children: [
-                        Text('Category', style: TextStyle(color: c.onSurfaceVariant, fontWeight: FontWeight.w600)),
-                        if (_guessed && !_catPicked && _cat != null) ...[
-                          const SizedBox(width: 8),
-                          Icon(Icons.auto_awesome, size: 14, color: c.primary),
-                          const SizedBox(width: 3),
-                          Text('guessed', style: TextStyle(color: c.primary, fontSize: 12)),
-                        ],
-                      ]),
-                      const SizedBox(height: 8),
-                      Wrap(spacing: 8, runSpacing: 8, children: [
-                        for (final ch in {..._choices.take(10), ?_cat})
-                          ChoiceChip(
-                            label: Text(ch),
-                            selected: ch == _cat,
-                            showCheckmark: false,
-                            onSelected: (on) => setState(() {
-                              _cat = on ? ch : null;
-                              _catPicked = true;
-                            }),
+                      Row(
+                        children: [
+                          Text(
+                            'Category',
+                            style: TextStyle(color: c.onSurfaceVariant, fontWeight: FontWeight.w600),
                           ),
-                        ActionChip(
-                          avatar: const Icon(Icons.add, size: 16),
-                          label: const Text('New'),
-                          onPressed: _newCategory,
-                        ),
-                      ]),
+                          if (_guessed && !_catPicked && _cat != null) ...[
+                            const SizedBox(width: 8),
+                            Icon(Icons.auto_awesome, size: 14, color: c.primary),
+                            const SizedBox(width: 3),
+                            Text('guessed', style: TextStyle(color: c.primary, fontSize: 12)),
+                          ],
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          for (final ch in {..._choices.take(10), ?_cat})
+                            ChoiceChip(
+                              label: Text(ch),
+                              selected: ch == _cat,
+                              showCheckmark: false,
+                              onSelected: (on) => setState(() {
+                                _cat = on ? ch : null;
+                                _catPicked = true;
+                              }),
+                            ),
+                          ActionChip(
+                            avatar: const Icon(Icons.add, size: 16),
+                            label: const Text('New'),
+                            onPressed: _newCategory,
+                          ),
+                        ],
+                      ),
                       // How it was paid, and any other list columns
                       for (final col in _extraCols) ...[
                         const SizedBox(height: 20),
-                        Text(col.header, style: TextStyle(color: c.onSurfaceVariant, fontWeight: FontWeight.w600)),
+                        Text(
+                          col.header,
+                          style: TextStyle(color: c.onSurfaceVariant, fontWeight: FontWeight.w600),
+                        ),
                         const SizedBox(height: 8),
-                        Wrap(spacing: 8, runSpacing: 8, children: [
-                          for (final ch in col.choices.take(20))
-                            ChoiceChip(
-                              label: Text(ch),
-                              selected: _extra[col.index] == ch,
-                              showCheckmark: false,
-                              onSelected: (on) => setState(() => on ? _extra[col.index] = ch : _extra.remove(col.index)),
-                            ),
-                        ]),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            for (final ch in col.choices.take(20))
+                              ChoiceChip(
+                                label: Text(ch),
+                                selected: _extra[col.index] == ch,
+                                showCheckmark: false,
+                                onSelected: (on) =>
+                                    setState(() => on ? _extra[col.index] = ch : _extra.remove(col.index)),
+                              ),
+                          ],
+                        ),
                       ],
                       const SizedBox(height: 20),
                       // Day
-                      Text('When', style: TextStyle(color: c.onSurfaceVariant, fontWeight: FontWeight.w600)),
-                      const SizedBox(height: 8),
-                      Wrap(spacing: 8, children: [
-                        _dayChip('Today', DateUtils.dateOnly(DateTime.now())),
-                        _dayChip('Yesterday', DateUtils.dateOnly(DateTime.now().subtract(const Duration(days: 1)))),
-                        ActionChip(
-                          avatar: const Icon(Icons.calendar_today_outlined, size: 16),
-                          label: Text(_isRecent ? 'Pick a date' : DateFormat('d MMM').format(_date)),
-                          onPressed: _pickDate,
-                        ),
-                      ]),
-                    ]),
-                  ),
-                  SafeArea(
-                    top: false,
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
-                      child: FilledButton(
-                        onPressed: (_value ?? 0) > 0 && !_saving ? _save : null,
-                        child: _saving
-                            ? const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                            : Text((_value ?? 0) > 0 ? 'Add ${money(_value!)}' : 'Enter an amount'),
+                      Text(
+                        'When',
+                        style: TextStyle(color: c.onSurfaceVariant, fontWeight: FontWeight.w600),
                       ),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 8,
+                        children: [
+                          _dayChip('Today', DateUtils.dateOnly(DateTime.now())),
+                          _dayChip('Yesterday', DateUtils.dateOnly(DateTime.now().subtract(const Duration(days: 1)))),
+                          ActionChip(
+                            avatar: const Icon(Icons.calendar_today_outlined, size: 16),
+                            label: Text(_isRecent ? 'Pick a date' : DateFormat('d MMM').format(_date)),
+                            onPressed: _pickDate,
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                SafeArea(
+                  top: false,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
+                    child: FilledButton(
+                      onPressed: (_value ?? 0) > 0 && !_saving ? _save : null,
+                      child: _saving
+                          ? const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                          : Text((_value ?? 0) > 0 ? 'Add ${money(_value!)}' : 'Enter an amount'),
                     ),
                   ),
-                ]),
+                ),
+              ],
+            ),
     );
   }
 
@@ -330,11 +398,11 @@ class _QuickAddScreenState extends ConsumerState<QuickAddScreen> {
   }
 
   Widget _dayChip(String label, DateTime d) => ChoiceChip(
-        label: Text(label),
-        selected: _date == d,
-        showCheckmark: false,
-        onSelected: (_) => setState(() => _date = d),
-      );
+    label: Text(label),
+    selected: _date == d,
+    showCheckmark: false,
+    onSelected: (_) => setState(() => _date = d),
+  );
 
   Future<void> _pickDate() async {
     final d = await showDatePicker(

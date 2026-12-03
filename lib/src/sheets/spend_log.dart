@@ -39,7 +39,11 @@ Future<String> createSpendLog(WidgetRef ref) async {
   final wrapped = ref.read(sheetSourceProvider);
   final src = wrapped is CachingSheetSource ? wrapped.inner : wrapped;
   if (src is! ApiSheetSource) throw const SheetsException('Sign in with Google to create a sheet.');
-  final id = await src.create(title: 'DueTrack Spending', tab: 'Spending', header: const ['Date', 'Description', 'Category', 'Amount']);
+  final id = await src.create(
+    title: 'DueTrack Spending',
+    tab: 'Spending',
+    header: const ['Date', 'Description', 'Category', 'Amount'],
+  );
   final info = await src.info(id);
   await ref.read(connectedSheetsProvider.notifier).save(info, null);
   ref.invalidate(spendLogProvider);
@@ -96,7 +100,11 @@ MonthSpend monthSpend(SheetTable t, DateTime now) {
 /// The column that says what an expense was ("Description", "Item", …).
 SheetColumn? descriptionColumnOf(SheetTable t) {
   final text = t.columns.where((c) => c.kind == ColumnKind.text && c.choices.isEmpty && !c.formula).toList();
-  return text.where((c) => RegExp(r'desc|item|what|note|title|detail|name|particular', caseSensitive: false).hasMatch(c.header)).firstOrNull ??
+  return text
+          .where(
+            (c) => RegExp(r'desc|item|what|note|title|detail|name|particular', caseSensitive: false).hasMatch(c.header),
+          )
+          .firstOrNull ??
       t.titleColumn;
 }
 
@@ -106,7 +114,8 @@ List<({String desc, String cat})> categoryHistory(SheetTable t) {
   if (d == null || tag == null) return const [];
   return [
     for (final r in t.rows)
-      if (r.cell(d.index).trim().isNotEmpty && r.cell(tag.index).trim().isNotEmpty) (desc: r.cell(d.index), cat: r.cell(tag.index).trim()),
+      if (r.cell(d.index).trim().isNotEmpty && r.cell(tag.index).trim().isNotEmpty)
+        (desc: r.cell(d.index), cat: r.cell(tag.index).trim()),
   ];
 }
 
@@ -126,15 +135,25 @@ class LastCategoryPref {
 /// The choice in [choices] that matches a bank SMS sender ("HDFCBK" → "HDFC
 /// Card"), or a UPI/card choice when the SMS says so.
 String? choiceForSms(List<String> choices, String sender, String body) {
-  final bank = RegExp(r'hdfc|icici|sbi|axis|kotak|pnb|yes|idfc|indus|bob|canara|union|amex|onecard|slice|uni|jupiter|fi')
-      .firstMatch(sender.toLowerCase())
-      ?.group(0);
+  final bank = RegExp(
+    r'hdfc|icici|sbi|axis|kotak|pnb|yes|idfc|indus|bob|canara|union|amex|onecard|slice|uni|jupiter|fi',
+  ).firstMatch(sender.toLowerCase())?.group(0);
   final lowerBody = body.toLowerCase();
   final isUpi = lowerBody.contains('upi') || lowerBody.contains('vpa');
   final isCard = RegExp(r'\bcard\b').hasMatch(lowerBody);
   bool has(String c, String w) => c.toLowerCase().contains(w);
   if (bank != null) {
-    final both = choices.where((c) => has(c, bank) && (isCard ? has(c, 'card') : isUpi ? has(c, 'upi') : true)).firstOrNull;
+    final both = choices
+        .where(
+          (c) =>
+              has(c, bank) &&
+              (isCard
+                  ? has(c, 'card')
+                  : isUpi
+                  ? has(c, 'upi')
+                  : true),
+        )
+        .firstOrNull;
     if (both != null) return both;
     final byBank = choices.where((c) => has(c, bank)).firstOrNull;
     if (byBank != null) return byBank;
@@ -144,15 +163,16 @@ String? choiceForSms(List<String> choices, String sender, String body) {
   return null;
 }
 
-/// Writes [cells] into [row] and puts the row's formulas back, the same way
-/// a fill-down would, so totals keep working.
+/// [cells] plus the row's formulas, the way a fill-down would write them,
+/// so totals keep working.
+Map<int, String> withFormulas(SheetTable t, int row, Map<int, String> cells) => {
+  ...cells,
+  for (final col in t.columns.where((c) => c.formula)) col.index: ?t.formulaFor(col, row),
+};
+
+/// Writes [cells] into [row] and puts the row's formulas back.
 Future<void> writeRow(WidgetRef ref, String sheetId, TabInfo tab, SheetTable t, int row, Map<int, String> cells) async {
-  final all = {...cells};
-  for (final col in t.columns.where((c) => c.formula)) {
-    final f = t.formulaFor(col, row);
-    if (f != null) all[col.index] = f;
-  }
-  await ref.read(sheetSourceProvider).writeCells(sheetId, tab, row, all);
+  await ref.read(sheetSourceProvider).writeCells(sheetId, tab, row, withFormulas(t, row, cells));
   ref.invalidate(sheetTableProvider((id: sheetId, tab: tab.title, gid: tab.gid)));
 }
 
@@ -174,16 +194,19 @@ Future<({int row, List<int> columns})> addExpense(
 }) async {
   // Re-read the tab so the next free row is current (never overwrite).
   final key = (id: target.sheetId, tab: target.tab.title, gid: target.tab.gid);
-  ref.invalidate(sheetTableProvider(key));
-  final t = await ref.read(sheetTableProvider(key).future);
+  final t = await freshTable(ref, key);
   final d = date ?? DateTime.now();
   final cells = <int, String>{};
-  cells[t.amountColumn!.index] = amount == amount.roundToDouble() ? amount.round().toString() : amount.toStringAsFixed(2);
+  cells[t.amountColumn!.index] = amount == amount.roundToDouble()
+      ? amount.round().toString()
+      : amount.toStringAsFixed(2);
   cells[t.dateColumn!.index] = formatSheetDate(t.dateColumn!, d);
   final month = t.monthColumn;
   if (month != null && month.writable) cells[month.index] = formatSheetDate(month, d);
   final title = descriptionColumnOf(t);
-  if (title != null && title.writable && !cells.containsKey(title.index) && description.isNotEmpty) cells[title.index] = description;
+  if (title != null && title.writable && !cells.containsKey(title.index) && description.isNotEmpty) {
+    cells[title.index] = description;
+  }
   final tag = t.tagColumn;
   if (tag != null && category != null) {
     // Reuse the sheet's own spelling, e.g. "EMI" rather than "emi".
@@ -202,9 +225,16 @@ Future<({int row, List<int> columns})> addExpense(
 }
 
 /// Empties cells written by [addExpense] (used by Undo). Formulas stay.
-Future<void> clearCells(WidgetRef ref, LogTarget target, int row, List<int> columns) async {
-  final fresh = await ref.read(sheetTableProvider((id: target.sheetId, tab: target.tab.title, gid: target.tab.gid)).future);
-  await writeRow(ref, target.sheetId, target.tab, fresh, row, {for (final c in columns) c: ''});
+/// Takes the app's container so it still works after the screen that added
+/// the expense has closed.
+Future<void> clearCells(ProviderContainer c, LogTarget target, int row, List<int> columns) async {
+  final key = (id: target.sheetId, tab: target.tab.title, gid: target.tab.gid);
+  final src = c.read(sheetSourceProvider);
+  if (src is CachingSheetSource) await src.ensureFresh(target.sheetId, target.tab);
+  c.invalidate(sheetTableProvider(key));
+  final t = await c.read(sheetTableProvider(key).future);
+  await src.writeCells(target.sheetId, target.tab, row, withFormulas(t, row, {for (final col in columns) col: ''}));
+  c.invalidate(sheetTableProvider(key));
 }
 
 /// Whether EMI payments should also be added to the spending log.

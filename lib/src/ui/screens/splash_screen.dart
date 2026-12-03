@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -21,11 +20,11 @@ class BrandBackground extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => DecoratedBox(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(colors: [brandA, brandB], begin: Alignment.topLeft, end: Alignment.bottomRight),
-        ),
-        child: child,
-      );
+    decoration: const BoxDecoration(
+      gradient: LinearGradient(colors: [brandA, brandB], begin: Alignment.topLeft, end: Alignment.bottomRight),
+    ),
+    child: child,
+  );
 }
 
 /// The calendar-with-check logo, drawn in code so it scales crisply.
@@ -46,10 +45,16 @@ class _LogoPainter extends CustomPainter {
     c.drawRRect(body, white);
     c.save();
     c.clipRRect(body);
-    c.drawRect(Rect.fromLTWH(body.left, body.top, body.width, w * .2), Paint()..color = brandInk.withValues(alpha: .16));
+    c.drawRect(
+      Rect.fromLTWH(body.left, body.top, body.width, w * .2),
+      Paint()..color = brandInk.withValues(alpha: .16),
+    );
     c.restore();
     for (final x in [.3, .7]) {
-      c.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(w * x - w * .05, w * .06, w * .1, w * .2), Radius.circular(w * .05)), white);
+      c.drawRRect(
+        RRect.fromRectAndRadius(Rect.fromLTWH(w * x - w * .05, w * .06, w * .1, w * .2), Radius.circular(w * .05)),
+        white,
+      );
     }
     final check = Path()
       ..moveTo(w * .30, w * .60)
@@ -80,7 +85,8 @@ class SplashScreen extends ConsumerStatefulWidget {
 }
 
 class _SplashScreenState extends ConsumerState<SplashScreen> with SingleTickerProviderStateMixin {
-  late final AnimationController _a = AnimationController(vsync: this, duration: const Duration(milliseconds: 1100))..forward();
+  late final AnimationController _a = AnimationController(vsync: this, duration: const Duration(milliseconds: 1100))
+    ..forward();
 
   @override
   void initState() {
@@ -118,40 +124,70 @@ class _SplashScreenState extends ConsumerState<SplashScreen> with SingleTickerPr
 
   @override
   Widget build(BuildContext context) {
-    final logo = CurvedAnimation(parent: _a, curve: const Interval(0, .55, curve: Curves.easeOutBack));
-    final text = CurvedAnimation(parent: _a, curve: const Interval(.35, 1, curve: Curves.easeOut));
+    final logo = CurvedAnimation(
+      parent: _a,
+      curve: const Interval(0, .55, curve: Curves.easeOutBack),
+    );
+    final text = CurvedAnimation(
+      parent: _a,
+      curve: const Interval(.35, 1, curve: Curves.easeOut),
+    );
     // Starts exactly like the system splash (flat indigo, smaller logo), then
     // the gradient fades in and the logo grows, so there is no visible jump.
-    final bg = CurvedAnimation(parent: _a, curve: const Interval(0, .5, curve: Curves.easeOut));
+    final bg = CurvedAnimation(
+      parent: _a,
+      curve: const Interval(0, .5, curve: Curves.easeOut),
+    );
     return Scaffold(
       backgroundColor: const Color(0xFF0F766E),
       body: AnimatedBuilder(
         animation: bg,
-        builder: (_, child) => Stack(fit: StackFit.expand, children: [
-          Opacity(opacity: bg.value, child: const BrandBackground(child: SizedBox.expand())),
-          child!,
-        ]),
+        builder: (_, child) => Stack(
+          fit: StackFit.expand,
+          children: [
+            Opacity(
+              opacity: bg.value,
+              child: const BrandBackground(child: SizedBox.expand()),
+            ),
+            child!,
+          ],
+        ),
         child: Center(
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            AnimatedBuilder(
-              animation: logo,
-              builder: (_, child) => Transform.scale(scale: .62 + .38 * logo.value, child: child),
-              child: const AppLogo(size: 112),
-            ),
-            const SizedBox(height: 24),
-            FadeTransition(
-              opacity: text,
-              child: SlideTransition(
-                position: Tween(begin: const Offset(0, .4), end: Offset.zero).animate(text),
-                child: const Column(children: [
-                  Text('DueTrack', style: TextStyle(color: Colors.white, fontSize: 34, fontWeight: FontWeight.w700, letterSpacing: -.5)),
-                  SizedBox(height: 6),
-                  Text('Loans, EMIs and spending in one place',
-                      style: TextStyle(color: Color(0xDDFFFFFF), fontSize: 15, fontWeight: FontWeight.w500)),
-                ]),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              AnimatedBuilder(
+                animation: logo,
+                builder: (_, child) => Transform.scale(scale: .62 + .38 * logo.value, child: child),
+                child: const AppLogo(size: 112),
               ),
-            ),
-          ]),
+              const SizedBox(height: 24),
+              FadeTransition(
+                opacity: text,
+                child: SlideTransition(
+                  position: Tween(begin: const Offset(0, .4), end: Offset.zero).animate(text),
+                  child: const Column(
+                    children: [
+                      Text(
+                        'DueTrack',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 34,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: -.5,
+                        ),
+                      ),
+                      SizedBox(height: 6),
+                      Text(
+                        'Loans, EMIs and spending in one place',
+                        style: TextStyle(color: Color(0xDDFFFFFF), fontSize: 15, fontWeight: FontWeight.w500),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

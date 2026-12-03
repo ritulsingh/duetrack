@@ -46,7 +46,9 @@ class _EntryScreenState extends ConsumerState<EntryScreen> {
           AccountType.creditCard => 'New credit card',
           AccountType.shortTerm => 'New short-term loan',
         }),
-        leading: type == null ? null : IconButton(icon: const Icon(Icons.arrow_back), onPressed: () => setState(() => _type = null)),
+        leading: type == null
+            ? null
+            : IconButton(icon: const Icon(Icons.arrow_back), onPressed: () => setState(() => _type = null)),
       ),
       body: type == null ? _picker() : _form(type),
     );
@@ -67,35 +69,46 @@ class _EntryScreenState extends ConsumerState<EntryScreen> {
           }),
           child: Padding(
             padding: const EdgeInsets.all(18),
-            child: Row(children: [
-              Container(
-                width: 52,
-                height: 52,
-                decoration: BoxDecoration(color: color.withValues(alpha: .18), borderRadius: BorderRadius.circular(16)),
-                child: Icon(accountIcon(t), color: color, size: 28),
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 17)),
-                  const SizedBox(height: 2),
-                  Text(sub, style: TextStyle(color: c.onSurfaceVariant, fontSize: 13)),
-                ]),
-              ),
-              Icon(Icons.chevron_right, color: c.onSurfaceVariant),
-            ]),
+            child: Row(
+              children: [
+                Container(
+                  width: 52,
+                  height: 52,
+                  decoration: BoxDecoration(
+                    color: color.withValues(alpha: .18),
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: Icon(accountIcon(t), color: color, size: 28),
+                ),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 17)),
+                      const SizedBox(height: 2),
+                      Text(sub, style: TextStyle(color: c.onSurfaceVariant, fontSize: 13)),
+                    ],
+                  ),
+                ),
+                Icon(Icons.chevron_right, color: c.onSurfaceVariant),
+              ],
+            ),
           ),
         ),
       );
     }
 
-    return ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 32), children: [
-      Text('What do you want to track?', style: Theme.of(context).textTheme.titleMedium),
-      const SizedBox(height: 16),
-      option(AccountType.loan, 'EMI loan', 'Same amount every month, e.g. Navi, Ring, SBI', const Color(0xFF5C6BC0)),
-      option(AccountType.creditCard, 'Credit card', 'A new bill each month with a due date', const Color(0xFF26A69A)),
-      option(AccountType.shortTerm, 'Short-term loan', 'Paid back in one go on a date', const Color(0xFFEF6C00)),
-    ]);
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
+      children: [
+        Text('What do you want to track?', style: Theme.of(context).textTheme.titleMedium),
+        const SizedBox(height: 16),
+        option(AccountType.loan, 'EMI loan', 'Same amount every month, e.g. Navi, Ring, SBI', const Color(0xFF5C6BC0)),
+        option(AccountType.creditCard, 'Credit card', 'A new bill each month with a due date', const Color(0xFF26A69A)),
+        option(AccountType.shortTerm, 'Short-term loan', 'Paid back in one go on a date', const Color(0xFFEF6C00)),
+      ],
+    );
   }
 
   // ------------------------------------------------------------ step 2
@@ -104,93 +117,112 @@ class _EntryScreenState extends ConsumerState<EntryScreen> {
     final ledger = ref.watch(ledgerProvider).value;
     final categories = ledger?.categories ?? const <Category>[];
     final c = Theme.of(context).colorScheme;
-    return Column(children: [
-      Expanded(
-        child: ListView(
-          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-          children: [
-            _label(type == AccountType.creditCard ? 'Card name' : 'Who lent it?'),
-            TextField(
-              controller: _name,
-              autofocus: true,
-              textCapitalization: TextCapitalization.words,
-              decoration: InputDecoration(hintText: type == AccountType.creditCard ? 'e.g. Axis Flipkart' : 'e.g. Navi, HDFC Bank'),
-              onChanged: (_) => setState(() {}),
-            ),
-            const SizedBox(height: 18),
-            ...switch (type) {
-              AccountType.loan => _loanFields(),
-              AccountType.creditCard => [
+    return Column(
+      children: [
+        Expanded(
+          child: ListView(
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+            children: [
+              _label(type == AccountType.creditCard ? 'Card name' : 'Who lent it?'),
+              TextField(
+                controller: _name,
+                autofocus: true,
+                textCapitalization: TextCapitalization.words,
+                decoration: InputDecoration(
+                  hintText: type == AccountType.creditCard ? 'e.g. Axis Flipkart' : 'e.g. Navi, HDFC Bank',
+                ),
+                onChanged: (_) => setState(() {}),
+              ),
+              const SizedBox(height: 18),
+              ...switch (type) {
+                AccountType.loan => _loanFields(),
+                AccountType.creditCard => [
                   Container(
                     padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(color: c.secondaryContainer, borderRadius: BorderRadius.circular(14)),
-                    child: Row(children: [
-                      Icon(Icons.info_outline, color: c.onSecondaryContainer),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Text("After saving, add this month's bill from the card's page.",
-                            style: TextStyle(color: c.onSecondaryContainer)),
-                      ),
-                    ]),
+                    child: Row(
+                      children: [
+                        Icon(Icons.info_outline, color: c.onSecondaryContainer),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            "After saving, add this month's bill from the card's page.",
+                            style: TextStyle(color: c.onSecondaryContainer),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ],
-              AccountType.shortTerm => _shortFields(),
-            },
-            if (categories.isNotEmpty) ...[
-              const SizedBox(height: 18),
-              _label('Category (optional)'),
-              Wrap(spacing: 8, runSpacing: 8, children: [
-                for (final cat in categories)
-                  ChoiceChip(
-                    label: Text(cat.name),
-                    showCheckmark: false,
-                    selected: _categoryId == cat.id,
-                    onSelected: (_) => setState(() => _categoryId = _categoryId == cat.id ? null : cat.id),
-                  ),
-              ]),
+                AccountType.shortTerm => _shortFields(),
+              },
+              if (categories.isNotEmpty) ...[
+                const SizedBox(height: 18),
+                _label('Category (optional)'),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final cat in categories)
+                      ChoiceChip(
+                        label: Text(cat.name),
+                        showCheckmark: false,
+                        selected: _categoryId == cat.id,
+                        onSelected: (_) => setState(() => _categoryId = _categoryId == cat.id ? null : cat.id),
+                      ),
+                  ],
+                ),
+              ],
+              ..._summary(type),
             ],
-            ..._summary(type),
-          ],
+          ),
         ),
-      ),
-      SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-          child: SizedBox(
-            width: double.infinity,
-            child: FilledButton(
-              onPressed: _saving ? null : _save,
-              child: _saving
-                  ? const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                  : Text(type == AccountType.creditCard ? 'Add card' : 'Add loan'),
+        SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+            child: SizedBox(
+              width: double.infinity,
+              child: FilledButton(
+                onPressed: _saving ? null : _save,
+                child: _saving
+                    ? const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                    : Text(type == AccountType.creditCard ? 'Add card' : 'Add loan'),
+              ),
             ),
           ),
         ),
-      ),
-    ]);
+      ],
+    );
   }
 
   Widget _label(String t) => Padding(
-        padding: const EdgeInsets.only(left: 4, bottom: 8),
-        child: Text(t, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: Theme.of(context).colorScheme.onSurfaceVariant)),
-      );
+    padding: const EdgeInsets.only(left: 4, bottom: 8),
+    child: Text(
+      t,
+      style: TextStyle(
+        fontWeight: FontWeight.w700,
+        fontSize: 13,
+        color: Theme.of(context).colorScheme.onSurfaceVariant,
+      ),
+    ),
+  );
 
   Widget _money(TextEditingController ctl, String hint, {String prefix = '₹ '}) => TextField(
-        controller: ctl,
-        keyboardType: const TextInputType.numberWithOptions(decimal: true),
-        inputFormatters: [_numbers],
-        decoration: InputDecoration(
-          hintText: hint,
-          prefixIcon: Padding(
-            padding: const EdgeInsets.only(left: 16, right: 6),
-            child: Text(prefix.trim(), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
-          ),
-          prefixIconConstraints: const BoxConstraints(minWidth: 0, minHeight: 0),
-        ),
-        onChanged: (_) => setState(() {}),
-      );
+    controller: ctl,
+    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+    inputFormatters: [_numbers],
+    decoration: InputDecoration(
+      hintText: hint,
+      prefixIcon: Padding(
+        padding: const EdgeInsets.only(left: 16, right: 6),
+        child: Text(prefix.trim(), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+      ),
+      prefixIconConstraints: const BoxConstraints(minWidth: 0, minHeight: 0),
+    ),
+    onChanged: (_) => setState(() {}),
+  );
 
   Widget _dateButton(String hint) {
     final c = Theme.of(context).colorScheme;
@@ -201,7 +233,10 @@ class _EntryScreenState extends ConsumerState<EntryScreen> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       ),
       icon: const Icon(Icons.calendar_today_outlined),
-      label: Text(_date == null ? hint : shortDate(_date!), style: TextStyle(color: _date == null ? c.onSurfaceVariant : c.onSurface)),
+      label: Text(
+        _date == null ? hint : shortDate(_date!),
+        style: TextStyle(color: _date == null ? c.onSurfaceVariant : c.onSurface),
+      ),
       onPressed: () async {
         final now = DateTime.now();
         final d = await showDatePicker(
@@ -216,18 +251,22 @@ class _EntryScreenState extends ConsumerState<EntryScreen> {
   }
 
   List<Widget> _loanFields() => [
-        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Expanded(
-            flex: 3,
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              _label('Monthly EMI'),
-              _money(_emi, '8,850'),
-            ]),
+    Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          flex: 3,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [_label('Monthly EMI'), _money(_emi, '8,850')],
           ),
-          const SizedBox(width: 12),
-          Expanded(
-            flex: 2,
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          flex: 2,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
               _label('Months'),
               TextField(
                 controller: _count,
@@ -236,49 +275,55 @@ class _EntryScreenState extends ConsumerState<EntryScreen> {
                 decoration: const InputDecoration(hintText: '24'),
                 onChanged: (_) => setState(() {}),
               ),
-            ]),
-          ),
-        ]),
-        const SizedBox(height: 18),
-        _label('First EMI date'),
-        _dateButton('When was / is the first EMI?'),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(4, 6, 4, 0),
-          child: Text('EMIs before today are marked as paid.',
-              style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
-        ),
-        const SizedBox(height: 18),
-        _label('Loan amount'),
-        _money(_principal, '1,60,000'),
-        Theme(
-          data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
-          child: ExpansionTile(
-            tilePadding: const EdgeInsets.symmetric(horizontal: 4),
-            initiallyExpanded: _more,
-            onExpansionChanged: (v) => _more = v,
-            title: const Text('Interest rate and fees (optional)', style: TextStyle(fontSize: 14)),
-            children: [
-              Row(children: [
-                Expanded(child: _money(_rate, 'Rate', prefix: '% ')),
-                const SizedBox(width: 12),
-                Expanded(child: _money(_fee, 'Processing fee')),
-              ]),
-              const SizedBox(height: 8),
             ],
           ),
         ),
-      ];
+      ],
+    ),
+    const SizedBox(height: 18),
+    _label('First EMI date'),
+    _dateButton('When was / is the first EMI?'),
+    Padding(
+      padding: const EdgeInsets.fromLTRB(4, 6, 4, 0),
+      child: Text(
+        'EMIs before today are marked as paid.',
+        style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
+      ),
+    ),
+    const SizedBox(height: 18),
+    _label('Loan amount'),
+    _money(_principal, '1,60,000'),
+    Theme(
+      data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+      child: ExpansionTile(
+        tilePadding: const EdgeInsets.symmetric(horizontal: 4),
+        initiallyExpanded: _more,
+        onExpansionChanged: (v) => _more = v,
+        title: const Text('Interest rate and fees (optional)', style: TextStyle(fontSize: 14)),
+        children: [
+          Row(
+            children: [
+              Expanded(child: _money(_rate, 'Rate', prefix: '% ')),
+              const SizedBox(width: 12),
+              Expanded(child: _money(_fee, 'Processing fee')),
+            ],
+          ),
+          const SizedBox(height: 8),
+        ],
+      ),
+    ),
+  ];
 
   List<Widget> _shortFields() => [
-        _label('Amount to repay'),
-        _money(_repayment, '36,000'),
-        const SizedBox(height: 18),
-        _label('Repay by'),
-        _dateButton('Pick the repayment date'),
-        const SizedBox(height: 18),
-        _label('Money you received (optional)'),
-        _money(_received, '34,215'),
-      ];
+    _label('Amount to repay'),
+    _money(_repayment, '36,000'),
+    const SizedBox(height: 18),
+    _label('Repay by'),
+    _dateButton('Pick the repayment date'),
+    const SizedBox(height: 18),
+    _label('Money you received (optional)'),
+    _money(_received, '34,215'),
+  ];
 
   /// Live preview of what will be created.
   List<Widget> _summary(AccountType type) {
@@ -298,14 +343,16 @@ class _EntryScreenState extends ConsumerState<EntryScreen> {
               if (d.isBefore(DateTime(now.year, now.month, now.day))) paid++;
             }
           }
-          line = '$n EMIs of ${money(emi)} = ${money(total)}'
+          line =
+              '$n EMIs of ${money(emi)} = ${money(total)}'
               '${extra != null && extra > 0 ? '\nInterest + fees: ${money(extra)}' : ''}'
               '${paid > 0 ? '\n$paid already paid, ${n - paid} to go' : ''}';
         }
       case AccountType.shortTerm:
         final r = parseAmount(_repayment.text), rec = parseAmount(_received.text);
         if (r != null && _date != null) {
-          line = 'Pay ${money(r)} on ${shortDate(_date!)}${rec != null && r > rec ? '\nThis loan costs you ${money(r - rec)}' : ''}';
+          line =
+              'Pay ${money(r)} on ${shortDate(_date!)}${rec != null && r > rec ? '\nThis loan costs you ${money(r - rec)}' : ''}';
         }
       case AccountType.creditCard:
         break;
@@ -316,13 +363,19 @@ class _EntryScreenState extends ConsumerState<EntryScreen> {
       Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(color: c.primaryContainer, borderRadius: BorderRadius.circular(16)),
-        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Icon(Icons.summarize_outlined, color: c.onPrimaryContainer),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(line, style: TextStyle(color: c.onPrimaryContainer, fontWeight: FontWeight.w600, height: 1.5)),
-          ),
-        ]),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(Icons.summarize_outlined, color: c.onPrimaryContainer),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                line,
+                style: TextStyle(color: c.onPrimaryContainer, fontWeight: FontWeight.w600, height: 1.5),
+              ),
+            ),
+          ],
+        ),
       ),
     ];
   }

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/widgets.dart';
@@ -27,20 +28,23 @@ class ConnectedSheet {
 
   Map<String, dynamic> toJson() => {'id': id, 'title': title, 'tabs': tabs};
   factory ConnectedSheet.fromJson(Map<String, dynamic> j) => ConnectedSheet(
-        j['id'] as String,
-        j['title'] as String,
-        tabs: (j['tabs'] as List?)?.map((e) => e as int).toList(),
-      );
+    j['id'] as String,
+    j['title'] as String,
+    tabs: (j['tabs'] as List?)?.map((e) => e as int).toList(),
+  );
 }
 
 /// Signed in → Sheets API (read + write). Otherwise → public read-only.
 /// Either way, wrapped so sheets still open offline from saved data and
 /// entries made offline are written when the connection is back.
+Timer? _changed;
+
 final sheetSourceProvider = Provider<SheetSource>((ref) {
   final auth = ref.watch(googleAuthProvider);
   final notifier = ref.read(googleAuthProvider.notifier);
-  final SheetSource inner =
-      auth.signedIn ? ApiSheetSource(token: notifier.accessToken, onUnauthorized: notifier.clearToken) : PublicSheetSource();
+  final SheetSource inner = auth.signedIn
+      ? ApiSheetSource(token: notifier.accessToken, onUnauthorized: notifier.clearToken)
+      : PublicSheetSource();
   final sync = ref.read(sheetSyncProvider.notifier);
   final src = CachingSheetSource(
     inner,
@@ -49,6 +53,12 @@ final sheetSourceProvider = Provider<SheetSource>((ref) {
     onFresh: sync.setFresh,
     // Rebuilding the source reloads every open tab with the synced entries.
     onSynced: ref.invalidateSelf,
+    // Newer data arrived after the saved copy was shown. Several tabs can
+    // land together, so wait a moment and reload once.
+    onChanged: () {
+      _changed?.cancel();
+      _changed = Timer(const Duration(milliseconds: 250), ref.invalidateSelf);
+    },
   );
   Future.microtask(src.flush);
   // Try again whenever the app comes back to the front.
@@ -57,8 +67,7 @@ final sheetSourceProvider = Provider<SheetSource>((ref) {
   return src;
 });
 
-final connectedSheetsProvider =
-    AsyncNotifierProvider<ConnectedSheets, List<ConnectedSheet>>(ConnectedSheets.new);
+final connectedSheetsProvider = AsyncNotifierProvider<ConnectedSheets, List<ConnectedSheet>>(ConnectedSheets.new);
 
 /// Sheets the user has pasted into the app, saved on the device.
 class ConnectedSheets extends AsyncNotifier<List<ConnectedSheet>> {
@@ -95,8 +104,8 @@ class ConnectedSheets extends AsyncNotifier<List<ConnectedSheet>> {
 
   /// Changes which tabs are shown, keeping the sheet's place in the list.
   Future<void> setTabs(String id, List<int>? tabs) => _save([
-        for (final s in [...?state.value]) s.id == id ? ConnectedSheet(s.id, s.title, tabs: tabs) : s,
-      ]);
+    for (final s in [...?state.value]) s.id == id ? ConnectedSheet(s.id, s.title, tabs: tabs) : s,
+  ]);
 
   Future<void> remove(String id) => _save([...?state.value]..removeWhere((s) => s.id == id));
 }
@@ -113,6 +122,15 @@ final sheetTableProvider = FutureProvider.family<SheetTable, TabKey>((ref, key) 
   final results = await Future.wait([src.values(key.id, tab), src.formulas(key.id, tab)]);
   return SheetTable.analyze(results[0], results[1]);
 });
+
+/// The tab as it is in Google Sheets right now, for working out where a new
+/// entry goes.
+Future<SheetTable> freshTable(WidgetRef ref, TabKey key) async {
+  final src = ref.read(sheetSourceProvider);
+  if (src is CachingSheetSource) await src.ensureFresh(key.id, TabInfo(key.tab, key.gid));
+  ref.invalidate(sheetTableProvider(key));
+  return ref.read(sheetTableProvider(key).future);
+}
 
 /// Pull to refresh: drops what's loaded and reads the sheets again.
 Future<void> refreshSheets(WidgetRef ref, {TabKey? tab}) async {

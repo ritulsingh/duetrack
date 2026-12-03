@@ -22,7 +22,11 @@ void main() {
   test('on-the-day only, paid dues skipped, past times skipped', () {
     final l = Ledger(
       accounts: [loan],
-      dues: [due('a', DateTime(2026, 12, 1), 500), due('b', DateTime(2026, 12, 2), 700), due('c', DateTime(2026, 11, 30), 100)],
+      dues: [
+        due('a', DateTime(2026, 12, 1), 500),
+        due('b', DateTime(2026, 12, 2), 700),
+        due('c', DateTime(2026, 11, 30), 100),
+      ],
       payments: [Payment(id: 'p', dueId: 'b', accountId: 'a', amount: 700, paidOn: now)],
     );
     final plan = planDueReminders(l, const ReminderPrefs(daysBefore: 0, dueMinutes: 9 * 60), now);
@@ -31,7 +35,10 @@ void main() {
   });
 
   test('overdue dues get one summary reminder at the next reminder time', () {
-    final l = Ledger(accounts: [loan], dues: [due('x', DateTime(2026, 11, 20), 300), due('y', DateTime(2026, 11, 25), 200)]);
+    final l = Ledger(
+      accounts: [loan],
+      dues: [due('x', DateTime(2026, 11, 20), 300), due('y', DateTime(2026, 11, 25), 200)],
+    );
     final plan = planDueReminders(l, const ReminderPrefs(dueMinutes: 9 * 60), now);
     expect(plan.single.title, '2 payments are overdue');
     expect(plan.single.body, startsWith('₹500'));

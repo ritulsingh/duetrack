@@ -205,7 +205,10 @@ class _PaidBurstState extends State<_PaidBurst> with SingleTickerProviderStateMi
                   scale: pop.value.clamp(0, 1),
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                    decoration: BoxDecoration(color: Colors.black.withValues(alpha: .7), borderRadius: BorderRadius.circular(99)),
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: .7),
+                      borderRadius: BorderRadius.circular(99),
+                    ),
                     child: Text(
                       widget.label,
                       style: const TextStyle(
@@ -313,7 +316,8 @@ class SkeletonList extends StatefulWidget {
 }
 
 class _SkeletonListState extends State<SkeletonList> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 1300))..repeat();
+  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 1300))
+    ..repeat();
 
   @override
   void dispose() {
@@ -326,8 +330,11 @@ class _SkeletonListState extends State<SkeletonList> with SingleTickerProviderSt
     final cs = Theme.of(context).colorScheme;
     final base = cs.surfaceContainerHigh;
     final shine = cs.surfaceContainerHighest;
-    Widget box(double w, double h, {double r = 8}) =>
-        Container(width: w, height: h, decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(r)));
+    Widget box(double w, double h, {double r = 8}) => Container(
+      width: w,
+      height: h,
+      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(r)),
+    );
     return AnimatedBuilder(
       animation: _c,
       builder: (_, child) => ShaderMask(
@@ -348,18 +355,19 @@ class _SkeletonListState extends State<SkeletonList> with SingleTickerProviderSt
           for (var i = 0; i < widget.rows; i++)
             Padding(
               padding: const EdgeInsets.only(bottom: 14),
-              child: Row(children: [
-                box(42, 42, r: 13),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    box(140 + (i % 3) * 30, 13),
-                    const SizedBox(height: 8),
-                    box(90 + (i % 2) * 40, 11),
-                  ]),
-                ),
-                box(64, 16),
-              ]),
+              child: Row(
+                children: [
+                  box(42, 42, r: 13),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [box(140 + (i % 3) * 30, 13), const SizedBox(height: 8), box(90 + (i % 2) * 40, 11)],
+                    ),
+                  ),
+                  box(64, 16),
+                ],
+              ),
             ),
         ],
       ),

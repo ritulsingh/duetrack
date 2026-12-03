@@ -58,77 +58,97 @@ class _TabPickerState extends State<_TabPicker> {
     final allShownSelected = shown.isNotEmpty && shown.every((t) => _selected.contains(t.gid));
     return SizedBox(
       height: MediaQuery.of(context).size.height * .85,
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('Which tabs do you work with?', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
-            const SizedBox(height: 4),
-            Text('${widget.info.title} has ${tabs.length} tabs. Only the ones you pick appear in the app.',
-                style: TextStyle(color: c.onSurfaceVariant)),
-          ]),
-        ),
-        if (tabs.length > 6)
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-            child: TextField(
-              decoration: const InputDecoration(hintText: 'Search tabs', prefixIcon: Icon(Icons.search)),
-              onChanged: (v) => setState(() => _query = v),
-            ),
-          ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(8, 4, 8, 0),
-          child: Row(children: [
-            TextButton(
-              onPressed: shown.isEmpty
-                  ? null
-                  : () => setState(() {
-                        if (allShownSelected) {
-                          _selected.removeAll(shown.map((t) => t.gid));
-                        } else {
-                          _selected.addAll(shown.map((t) => t.gid));
-                        }
-                      }),
-              child: Text(allShownSelected ? 'Clear${q.isEmpty ? ' all' : ''}' : 'Select ${q.isEmpty ? 'all' : 'these'}'),
-            ),
-            const Spacer(),
-            Padding(
-              padding: const EdgeInsets.only(right: 12),
-              child: Text('${_selected.length} selected', style: TextStyle(color: c.onSurfaceVariant)),
-            ),
-          ]),
-        ),
-        Expanded(
-          child: shown.isEmpty
-              ? Center(child: Text('No tabs match "$_query".', style: TextStyle(color: c.onSurfaceVariant)))
-              : ListView.builder(
-                  itemCount: shown.length,
-                  itemBuilder: (_, i) {
-                    final t = shown[i];
-                    return CheckboxListTile(
-                      value: _selected.contains(t.gid),
-                      title: Text(t.title),
-                      controlAffinity: ListTileControlAffinity.leading,
-                      onChanged: (v) => setState(() => v == true ? _selected.add(t.gid) : _selected.remove(t.gid)),
-                    );
-                  },
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Which tabs do you work with?',
+                  style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
                 ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-          child: FilledButton(
-            onPressed: _selected.isEmpty
-                ? null
-                : () {
-                    final all = _selected.length == tabs.length;
-                    // Keep the spreadsheet's tab order.
-                    final ordered = [for (final t in tabs) if (_selected.contains(t.gid)) t.gid];
-                    Navigator.pop(context, TabPickResult(all ? null : ordered));
-                  },
-            child: Text(_selected.isEmpty ? 'Pick at least one tab' : '${widget.action} (${_selected.length})'),
+                const SizedBox(height: 4),
+                Text(
+                  '${widget.info.title} has ${tabs.length} tabs. Only the ones you pick appear in the app.',
+                  style: TextStyle(color: c.onSurfaceVariant),
+                ),
+              ],
+            ),
           ),
-        ),
-      ]),
+          if (tabs.length > 6)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+              child: TextField(
+                decoration: const InputDecoration(hintText: 'Search tabs', prefixIcon: Icon(Icons.search)),
+                onChanged: (v) => setState(() => _query = v),
+              ),
+            ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(8, 4, 8, 0),
+            child: Row(
+              children: [
+                TextButton(
+                  onPressed: shown.isEmpty
+                      ? null
+                      : () => setState(() {
+                          if (allShownSelected) {
+                            _selected.removeAll(shown.map((t) => t.gid));
+                          } else {
+                            _selected.addAll(shown.map((t) => t.gid));
+                          }
+                        }),
+                  child: Text(
+                    allShownSelected ? 'Clear${q.isEmpty ? ' all' : ''}' : 'Select ${q.isEmpty ? 'all' : 'these'}',
+                  ),
+                ),
+                const Spacer(),
+                Padding(
+                  padding: const EdgeInsets.only(right: 12),
+                  child: Text('${_selected.length} selected', style: TextStyle(color: c.onSurfaceVariant)),
+                ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: shown.isEmpty
+                ? Center(
+                    child: Text('No tabs match "$_query".', style: TextStyle(color: c.onSurfaceVariant)),
+                  )
+                : ListView.builder(
+                    itemCount: shown.length,
+                    itemBuilder: (_, i) {
+                      final t = shown[i];
+                      return CheckboxListTile(
+                        value: _selected.contains(t.gid),
+                        title: Text(t.title),
+                        controlAffinity: ListTileControlAffinity.leading,
+                        onChanged: (v) => setState(() => v == true ? _selected.add(t.gid) : _selected.remove(t.gid)),
+                      );
+                    },
+                  ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+            child: FilledButton(
+              onPressed: _selected.isEmpty
+                  ? null
+                  : () {
+                      final all = _selected.length == tabs.length;
+                      // Keep the spreadsheet's tab order.
+                      final ordered = [
+                        for (final t in tabs)
+                          if (_selected.contains(t.gid)) t.gid,
+                      ];
+                      Navigator.pop(context, TabPickResult(all ? null : ordered));
+                    },
+              child: Text(_selected.isEmpty ? 'Pick at least one tab' : '${widget.action} (${_selected.length})'),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

@@ -31,32 +31,39 @@ class ReminderPrefs {
     this.monthly = true,
   });
 
-  ReminderPrefs copyWith({bool? dues, int? daysBefore, int? dueMinutes, bool? daily, int? dailyMinutes, bool? monthly}) => ReminderPrefs(
-        dues: dues ?? this.dues,
-        daysBefore: daysBefore ?? this.daysBefore,
-        dueMinutes: dueMinutes ?? this.dueMinutes,
-        daily: daily ?? this.daily,
-        dailyMinutes: dailyMinutes ?? this.dailyMinutes,
-        monthly: monthly ?? this.monthly,
-      );
+  ReminderPrefs copyWith({
+    bool? dues,
+    int? daysBefore,
+    int? dueMinutes,
+    bool? daily,
+    int? dailyMinutes,
+    bool? monthly,
+  }) => ReminderPrefs(
+    dues: dues ?? this.dues,
+    daysBefore: daysBefore ?? this.daysBefore,
+    dueMinutes: dueMinutes ?? this.dueMinutes,
+    daily: daily ?? this.daily,
+    dailyMinutes: dailyMinutes ?? this.dailyMinutes,
+    monthly: monthly ?? this.monthly,
+  );
 
   Map<String, dynamic> toJson() => {
-        'dues': dues,
-        'daysBefore': daysBefore,
-        'dueMinutes': dueMinutes,
-        'daily': daily,
-        'dailyMinutes': dailyMinutes,
-        'monthly': monthly,
-      };
+    'dues': dues,
+    'daysBefore': daysBefore,
+    'dueMinutes': dueMinutes,
+    'daily': daily,
+    'dailyMinutes': dailyMinutes,
+    'monthly': monthly,
+  };
 
   factory ReminderPrefs.fromJson(Map<String, dynamic> j) => ReminderPrefs(
-        dues: j['dues'] as bool? ?? true,
-        daysBefore: j['daysBefore'] as int? ?? 1,
-        dueMinutes: j['dueMinutes'] as int? ?? 9 * 60,
-        daily: j['daily'] as bool? ?? true,
-        dailyMinutes: j['dailyMinutes'] as int? ?? 21 * 60,
-        monthly: j['monthly'] as bool? ?? true,
-      );
+    dues: j['dues'] as bool? ?? true,
+    daysBefore: j['daysBefore'] as int? ?? 1,
+    dueMinutes: j['dueMinutes'] as int? ?? 9 * 60,
+    daily: j['daily'] as bool? ?? true,
+    dailyMinutes: j['dailyMinutes'] as int? ?? 21 * 60,
+    monthly: j['monthly'] as bool? ?? true,
+  );
 }
 
 final reminderPrefsProvider = AsyncNotifierProvider<ReminderPrefsNotifier, ReminderPrefs>(ReminderPrefsNotifier.new);

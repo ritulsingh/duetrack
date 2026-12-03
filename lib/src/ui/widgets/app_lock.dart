@@ -22,7 +22,9 @@ class AppLockPref extends Notifier<bool> {
   Future<String?> set(bool on) async {
     if (on) {
       final auth = LocalAuthentication();
-      if (!await auth.isDeviceSupported()) return 'Set up a screen lock (PIN, fingerprint or face) on your phone first.';
+      if (!await auth.isDeviceSupported()) {
+        return 'Set up a screen lock (PIN, fingerprint or face) on your phone first.';
+      }
       final ok = await AppLockGate.unlock(auth);
       if (!ok) return null;
     }
@@ -110,35 +112,47 @@ class _AppLockGateState extends ConsumerState<AppLockGate> with WidgetsBindingOb
       if (!on && _locked) setState(() => _locked = false);
     });
     final showLock = !_checked || _locked;
-    return Stack(children: [
-      widget.child,
-      if (showLock)
-        Positioned.fill(
-          child: BrandBackground(
-            child: SafeArea(
-              child: Center(
-                child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  const AppLogo(size: 88),
-                  const SizedBox(height: 20),
-                  const Text('DueTrack is locked',
-                      style: TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w700, decoration: TextDecoration.none)),
-                  const SizedBox(height: 28),
-                  if (_checked)
-                    FilledButton.icon(
-                      style: FilledButton.styleFrom(
-                        backgroundColor: Colors.white,
-                        foregroundColor: brandInk,
-                        minimumSize: const Size(200, 52),
+    return Stack(
+      children: [
+        widget.child,
+        if (showLock)
+          Positioned.fill(
+            child: BrandBackground(
+              child: SafeArea(
+                child: Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const AppLogo(size: 88),
+                      const SizedBox(height: 20),
+                      const Text(
+                        'DueTrack is locked',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 24,
+                          fontWeight: FontWeight.w700,
+                          decoration: TextDecoration.none,
+                        ),
                       ),
-                      onPressed: _tryUnlock,
-                      icon: const Icon(Icons.fingerprint),
-                      label: const Text('Unlock'),
-                    ),
-                ]),
+                      const SizedBox(height: 28),
+                      if (_checked)
+                        FilledButton.icon(
+                          style: FilledButton.styleFrom(
+                            backgroundColor: Colors.white,
+                            foregroundColor: brandInk,
+                            minimumSize: const Size(200, 52),
+                          ),
+                          onPressed: _tryUnlock,
+                          icon: const Icon(Icons.fingerprint),
+                          label: const Text('Unlock'),
+                        ),
+                    ],
+                  ),
+                ),
               ),
             ),
           ),
-        ),
-    ]);
+      ],
+    );
   }
 }

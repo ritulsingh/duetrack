@@ -6,12 +6,17 @@ import 'package:duetrack/src/sheets/sheets_api.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 // Uses CSV exports of a real sheet when present (local dev only).
-const _dir = '/private/tmp/claude-501/-Users-ritulsingh--claude-spares-spare-gQOOWT/9a47d0c9-6432-41c3-9e16-6a1adc597d1f/scratchpad/sheet';
+const _dir =
+    '/private/tmp/claude-501/-Users-ritulsingh--claude-spares-spare-gQOOWT/9a47d0c9-6432-41c3-9e16-6a1adc597d1f/scratchpad/sheet';
 
 void main() {
   test('link parsing', () {
-    expect(spreadsheetIdFrom('https://docs.google.com/spreadsheets/d/1ClDBrKa1jOFau47BfdqXwStkSJ9HjiyYTk1q0e_9STM/edit?gid=1#gid=1'),
-        '1ClDBrKa1jOFau47BfdqXwStkSJ9HjiyYTk1q0e_9STM');
+    expect(
+      spreadsheetIdFrom(
+        'https://docs.google.com/spreadsheets/d/1ClDBrKa1jOFau47BfdqXwStkSJ9HjiyYTk1q0e_9STM/edit?gid=1#gid=1',
+      ),
+      '1ClDBrKa1jOFau47BfdqXwStkSJ9HjiyYTk1q0e_9STM',
+    );
     expect(spreadsheetIdFrom('hello'), isNull);
     expect(columnLetter(0), 'A');
     expect(columnLetter(25), 'Z');
@@ -36,7 +41,9 @@ void main() {
     if (!f.existsSync()) return;
     final values = parseCsv(f.readAsStringSync());
     // Column G holds =SUMIF(...) in the real sheet.
-    final formulas = [for (final r in values) [for (var c = 0; c < r.length; c++) c == 6 ? '=SUMIF(B:B,B2,E:E)' : r[c]]];
+    final formulas = [
+      for (final r in values) [for (var c = 0; c < r.length; c++) c == 6 ? '=SUMIF(B:B,B2,E:E)' : r[c]],
+    ];
     final t = SheetTable.analyze(values, formulas);
     expect(t.columns.length, 7);
     expect(t.columns[6].formula, isTrue);

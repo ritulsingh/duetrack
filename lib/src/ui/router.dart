@@ -28,10 +28,18 @@ final router = GoRouter(
     StatefulShellRoute.indexedStack(
       builder: (context, state, shell) => _Shell(shell: shell),
       branches: [
-        StatefulShellBranch(routes: [GoRoute(path: '/', builder: (_, _) => const HomeScreen())]),
-        StatefulShellBranch(routes: [GoRoute(path: '/accounts', builder: (_, _) => const AccountsScreen())]),
-        StatefulShellBranch(routes: [GoRoute(path: '/sheets', builder: (_, _) => const SheetsScreen())]),
-        StatefulShellBranch(routes: [GoRoute(path: '/settings', builder: (_, _) => const SettingsScreen())]),
+        StatefulShellBranch(
+          routes: [GoRoute(path: '/', builder: (_, _) => const HomeScreen())],
+        ),
+        StatefulShellBranch(
+          routes: [GoRoute(path: '/accounts', builder: (_, _) => const AccountsScreen())],
+        ),
+        StatefulShellBranch(
+          routes: [GoRoute(path: '/sheets', builder: (_, _) => const SheetsScreen())],
+        ),
+        StatefulShellBranch(
+          routes: [GoRoute(path: '/settings', builder: (_, _) => const SettingsScreen())],
+        ),
       ],
     ),
     GoRoute(path: '/calendar', builder: (_, _) => const CalendarScreen()),
@@ -64,10 +72,14 @@ final router = GoRouter(
       },
     ),
     GoRoute(path: '/entry', builder: (_, _) => const EntryScreen()),
-    GoRoute(path: '/account/:id', builder: (_, s) => AccountDetailScreen(id: s.pathParameters['id']!)),
+    GoRoute(
+      path: '/account/:id',
+      builder: (_, s) => AccountDetailScreen(id: s.pathParameters['id']!),
+    ),
     GoRoute(
       path: '/sheet/:id',
-      builder: (_, s) => SheetViewScreen(id: s.pathParameters['id']!, initialTab: int.tryParse(s.uri.queryParameters['tab'] ?? '')),
+      builder: (_, s) =>
+          SheetViewScreen(id: s.pathParameters['id']!, initialTab: int.tryParse(s.uri.queryParameters['tab'] ?? '')),
     ),
     GoRoute(
       path: '/sheet/:id/row',
@@ -78,7 +90,10 @@ final router = GoRouter(
         row: int.tryParse(s.uri.queryParameters['row'] ?? ''),
       ),
     ),
-    GoRoute(path: '/due/:id', builder: (_, s) => DueScreen(id: s.pathParameters['id']!)),
+    GoRoute(
+      path: '/due/:id',
+      builder: (_, s) => DueScreen(id: s.pathParameters['id']!),
+    ),
   ],
 );
 
@@ -119,40 +134,43 @@ Future<void> showAddMenu(BuildContext context) {
     builder: (c) {
       final cs = Theme.of(c).colorScheme;
       Widget item(IconData icon, String title, String sub, String route) => ListTile(
-            contentPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 4),
-            leading: CircleAvatar(
-              radius: 22,
-              backgroundColor: cs.primary.withValues(alpha: .12),
-              child: Icon(icon, color: cs.primary),
-            ),
-            title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
-            subtitle: Text(sub),
-            onTap: () {
-              Navigator.pop(c);
-              router.push(route);
-            },
-          );
+        contentPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 4),
+        leading: CircleAvatar(
+          radius: 22,
+          backgroundColor: cs.primary.withValues(alpha: .12),
+          child: Icon(icon, color: cs.primary),
+        ),
+        title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
+        subtitle: Text(sub),
+        onTap: () {
+          Navigator.pop(c);
+          router.push(route);
+        },
+      );
       return SafeArea(
         child: Padding(
           padding: const EdgeInsets.only(bottom: 12),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            item(Icons.receipt_long_outlined, 'Expense', 'Add to your spending sheet', '/quick-add'),
-            ListTile(
-              contentPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 4),
-              leading: CircleAvatar(
-                radius: 22,
-                backgroundColor: cs.primary.withValues(alpha: .12),
-                child: Icon(Icons.mic_rounded, color: cs.primary),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              item(Icons.receipt_long_outlined, 'Expense', 'Add to your spending sheet', '/quick-add'),
+              ListTile(
+                contentPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 4),
+                leading: CircleAvatar(
+                  radius: 22,
+                  backgroundColor: cs.primary.withValues(alpha: .12),
+                  child: Icon(Icons.mic_rounded, color: cs.primary),
+                ),
+                title: const Text('Say it', style: TextStyle(fontWeight: FontWeight.w700)),
+                subtitle: const Text('"250 Swiggy" and it\'s ready to add'),
+                onTap: () {
+                  Navigator.pop(c);
+                  addByVoice(context);
+                },
               ),
-              title: const Text('Say it', style: TextStyle(fontWeight: FontWeight.w700)),
-              subtitle: const Text('"250 Swiggy" and it\'s ready to add'),
-              onTap: () {
-                Navigator.pop(c);
-                addByVoice(context);
-              },
-            ),
-            item(Icons.account_balance_outlined, 'Loan or card', 'Track an EMI, card bill or short loan', '/entry'),
-          ]),
+              item(Icons.account_balance_outlined, 'Loan or card', 'Track an EMI, card bill or short loan', '/entry'),
+            ],
+          ),
         ),
       );
     },
@@ -182,16 +200,25 @@ class _TabBar extends StatelessWidget {
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
             onTap: () => onTap(i),
-            child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-              AnimatedScale(
-                scale: selected ? 1.08 : 1,
-                duration: const Duration(milliseconds: 220),
-                child: Icon(selected ? it.$2 : it.$1, color: color, size: 24),
-              ),
-              const SizedBox(height: 3),
-              Text(it.$3,
-                  style: TextStyle(fontSize: 11, color: color, fontWeight: selected ? FontWeight.w700 : FontWeight.w500)),
-            ]),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                AnimatedScale(
+                  scale: selected ? 1.08 : 1,
+                  duration: const Duration(milliseconds: 220),
+                  child: Icon(selected ? it.$2 : it.$1, color: color, size: 24),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  it.$3,
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: color,
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       );
@@ -210,30 +237,32 @@ class _TabBar extends StatelessWidget {
               borderRadius: BorderRadius.circular(28),
               border: Border.all(color: c.outlineVariant.withValues(alpha: .5)),
             ),
-            child: Row(children: [
-              tab(0),
-              tab(1),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 6),
-                child: Semantics(
-                  button: true,
-                  label: 'Add',
-                  child: GestureDetector(
-                    onTap: onAdd,
-                    // Hold + to say an expense.
-                    onLongPress: () => addByVoice(context),
-                    child: Container(
-                      width: 48,
-                      height: 48,
-                      decoration: BoxDecoration(color: c.primary, borderRadius: BorderRadius.circular(16)),
-                      child: Icon(Icons.add_rounded, color: c.onPrimary, size: 28),
+            child: Row(
+              children: [
+                tab(0),
+                tab(1),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  child: Semantics(
+                    button: true,
+                    label: 'Add',
+                    child: GestureDetector(
+                      onTap: onAdd,
+                      // Hold + to say an expense.
+                      onLongPress: () => addByVoice(context),
+                      child: Container(
+                        width: 48,
+                        height: 48,
+                        decoration: BoxDecoration(color: c.primary, borderRadius: BorderRadius.circular(16)),
+                        child: Icon(Icons.add_rounded, color: c.onPrimary, size: 28),
+                      ),
                     ),
                   ),
                 ),
-              ),
-              tab(2),
-              tab(3),
-            ]),
+                tab(2),
+                tab(3),
+              ],
+            ),
           ),
         ),
       ),
@@ -245,9 +274,14 @@ class _TabBar extends StatelessWidget {
 Future<void> addByVoice(BuildContext context) async {
   final s = await listenForExpense(context);
   if (s == null) return;
-  router.push(Uri(path: '/quick-add', queryParameters: {
-    'amount': '${s.amount}',
-    if (s.description.isNotEmpty) 'desc': s.description,
-    if (s.date != null) 'date': s.date!.toIso8601String(),
-  }).toString());
+  router.push(
+    Uri(
+      path: '/quick-add',
+      queryParameters: {
+        'amount': '${s.amount}',
+        if (s.description.isNotEmpty) 'desc': s.description,
+        if (s.date != null) 'date': s.date!.toIso8601String(),
+      },
+    ).toString(),
+  );
 }

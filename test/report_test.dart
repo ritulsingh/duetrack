@@ -17,9 +17,9 @@ void main() {
       ['10 October 2026', 'Chai', 'Food', '0'],
       ['11 October 2026', 'Metro', 'Travel', '0'],
     ], const []);
-    final ledger = Ledger(payments: [
-      Payment(id: 'p', dueId: 'd', accountId: 'a', amount: 3823, paidOn: DateTime(2026, 11, 8)),
-    ]);
+    final ledger = Ledger(
+      payments: [Payment(id: 'p', dueId: 'd', accountId: 'a', amount: 3823, paidOn: DateTime(2026, 11, 8))],
+    );
     final s = buildMonthSummary(ledger, t, DateTime(2026, 11), budget: 2000);
     expect(s.spent, 2273);
     expect(s.prevSpent, 12000);

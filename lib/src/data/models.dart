@@ -5,10 +5,10 @@ enum AccountType { loan, creditCard, shortTerm }
 
 extension AccountTypeX on AccountType {
   String get label => switch (this) {
-        AccountType.loan => 'EMI loan',
-        AccountType.creditCard => 'Credit card',
-        AccountType.shortTerm => 'Short-term loan',
-      };
+    AccountType.loan => 'EMI loan',
+    AccountType.creditCard => 'Credit card',
+    AccountType.shortTerm => 'Short-term loan',
+  };
 }
 
 class Category {
@@ -18,19 +18,13 @@ class Category {
 
   const Category({required this.id, required this.name, this.allowPartial = true});
 
-  Category copyWith({String? name, bool? allowPartial}) => Category(
-        id: id,
-        name: name ?? this.name,
-        allowPartial: allowPartial ?? this.allowPartial,
-      );
+  Category copyWith({String? name, bool? allowPartial}) =>
+      Category(id: id, name: name ?? this.name, allowPartial: allowPartial ?? this.allowPartial);
 
   Map<String, dynamic> toJson() => {'id': id, 'name': name, 'allowPartial': allowPartial};
 
-  factory Category.fromJson(Map<String, dynamic> j) => Category(
-        id: j['id'] as String,
-        name: j['name'] as String,
-        allowPartial: j['allowPartial'] as bool? ?? true,
-      );
+  factory Category.fromJson(Map<String, dynamic> j) =>
+      Category(id: j['id'] as String, name: j['name'] as String, allowPartial: j['allowPartial'] as bool? ?? true);
 }
 
 /// A lender, card or short-term loan the user owes money to.
@@ -69,34 +63,34 @@ class Account {
   });
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'type': type.name,
-        'name': name,
-        'categoryId': categoryId,
-        'createdAt': createdAt.toIso8601String(),
-        'principal': principal,
-        'emi': emi,
-        'instalments': instalments,
-        'annualRate': annualRate,
-        'processingFee': processingFee,
-        'receivedInBank': receivedInBank,
-        'note': note,
-      };
+    'id': id,
+    'type': type.name,
+    'name': name,
+    'categoryId': categoryId,
+    'createdAt': createdAt.toIso8601String(),
+    'principal': principal,
+    'emi': emi,
+    'instalments': instalments,
+    'annualRate': annualRate,
+    'processingFee': processingFee,
+    'receivedInBank': receivedInBank,
+    'note': note,
+  };
 
   factory Account.fromJson(Map<String, dynamic> j) => Account(
-        id: j['id'] as String,
-        type: AccountType.values.byName(j['type'] as String),
-        name: j['name'] as String,
-        categoryId: j['categoryId'] as String?,
-        createdAt: DateTime.parse(j['createdAt'] as String),
-        principal: (j['principal'] as num?)?.toDouble(),
-        emi: (j['emi'] as num?)?.toDouble(),
-        instalments: j['instalments'] as int?,
-        annualRate: (j['annualRate'] as num?)?.toDouble(),
-        processingFee: (j['processingFee'] as num?)?.toDouble(),
-        receivedInBank: (j['receivedInBank'] as num?)?.toDouble(),
-        note: j['note'] as String?,
-      );
+    id: j['id'] as String,
+    type: AccountType.values.byName(j['type'] as String),
+    name: j['name'] as String,
+    categoryId: j['categoryId'] as String?,
+    createdAt: DateTime.parse(j['createdAt'] as String),
+    principal: (j['principal'] as num?)?.toDouble(),
+    emi: (j['emi'] as num?)?.toDouble(),
+    instalments: j['instalments'] as int?,
+    annualRate: (j['annualRate'] as num?)?.toDouble(),
+    processingFee: (j['processingFee'] as num?)?.toDouble(),
+    receivedInBank: (j['receivedInBank'] as num?)?.toDouble(),
+    note: j['note'] as String?,
+  );
 }
 
 /// One amount that must be paid by a date: an EMI, a card statement,
@@ -121,24 +115,24 @@ class Due {
   });
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'accountId': accountId,
-        'title': title,
-        'dueDate': dueDate.toIso8601String(),
-        'amount': amount,
-        'minimumDue': minimumDue,
-        'allowPartial': allowPartial,
-      };
+    'id': id,
+    'accountId': accountId,
+    'title': title,
+    'dueDate': dueDate.toIso8601String(),
+    'amount': amount,
+    'minimumDue': minimumDue,
+    'allowPartial': allowPartial,
+  };
 
   factory Due.fromJson(Map<String, dynamic> j) => Due(
-        id: j['id'] as String,
-        accountId: j['accountId'] as String,
-        title: j['title'] as String,
-        dueDate: DateTime.parse(j['dueDate'] as String),
-        amount: (j['amount'] as num).toDouble(),
-        minimumDue: (j['minimumDue'] as num?)?.toDouble(),
-        allowPartial: j['allowPartial'] as bool? ?? true,
-      );
+    id: j['id'] as String,
+    accountId: j['accountId'] as String,
+    title: j['title'] as String,
+    dueDate: DateTime.parse(j['dueDate'] as String),
+    amount: (j['amount'] as num).toDouble(),
+    minimumDue: (j['minimumDue'] as num?)?.toDouble(),
+    allowPartial: j['allowPartial'] as bool? ?? true,
+  );
 }
 
 class Payment {
@@ -159,22 +153,22 @@ class Payment {
   });
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'dueId': dueId,
-        'accountId': accountId,
-        'amount': amount,
-        'paidOn': paidOn.toIso8601String(),
-        'note': note,
-      };
+    'id': id,
+    'dueId': dueId,
+    'accountId': accountId,
+    'amount': amount,
+    'paidOn': paidOn.toIso8601String(),
+    'note': note,
+  };
 
   factory Payment.fromJson(Map<String, dynamic> j) => Payment(
-        id: j['id'] as String,
-        dueId: j['dueId'] as String,
-        accountId: j['accountId'] as String,
-        amount: (j['amount'] as num).toDouble(),
-        paidOn: DateTime.parse(j['paidOn'] as String),
-        note: j['note'] as String?,
-      );
+    id: j['id'] as String,
+    dueId: j['dueId'] as String,
+    accountId: j['accountId'] as String,
+    amount: (j['amount'] as num).toDouble(),
+    paidOn: DateTime.parse(j['paidOn'] as String),
+    note: j['note'] as String?,
+  );
 }
 
 enum DueStatus { paid, partPaid, overdue, dueToday, dueSoon, upcoming }
@@ -216,31 +210,31 @@ class Goal {
   }
 
   Goal copyWith({String? name, double? target, double? saved, DateTime? deadline, bool clearDeadline = false}) => Goal(
-        id: id,
-        name: name ?? this.name,
-        target: target ?? this.target,
-        saved: saved ?? this.saved,
-        deadline: clearDeadline ? null : (deadline ?? this.deadline),
-        createdAt: createdAt,
-      );
+    id: id,
+    name: name ?? this.name,
+    target: target ?? this.target,
+    saved: saved ?? this.saved,
+    deadline: clearDeadline ? null : (deadline ?? this.deadline),
+    createdAt: createdAt,
+  );
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'name': name,
-        'target': target,
-        'saved': saved,
-        'deadline': deadline?.toIso8601String(),
-        'createdAt': createdAt.toIso8601String(),
-      };
+    'id': id,
+    'name': name,
+    'target': target,
+    'saved': saved,
+    'deadline': deadline?.toIso8601String(),
+    'createdAt': createdAt.toIso8601String(),
+  };
 
   factory Goal.fromJson(Map<String, dynamic> j) => Goal(
-        id: j['id'] as String,
-        name: j['name'] as String,
-        target: (j['target'] as num).toDouble(),
-        saved: (j['saved'] as num?)?.toDouble() ?? 0,
-        deadline: j['deadline'] == null ? null : DateTime.parse(j['deadline'] as String),
-        createdAt: DateTime.parse(j['createdAt'] as String),
-      );
+    id: j['id'] as String,
+    name: j['name'] as String,
+    target: (j['target'] as num).toDouble(),
+    saved: (j['saved'] as num?)?.toDouble() ?? 0,
+    deadline: j['deadline'] == null ? null : DateTime.parse(j['deadline'] as String),
+    createdAt: DateTime.parse(j['createdAt'] as String),
+  );
 }
 
 /// Everything the app stores, as one immutable snapshot.
@@ -268,25 +262,24 @@ class Ledger {
     List<Payment>? payments,
     double? reserve,
     List<Goal>? goals,
-  }) =>
-      Ledger(
-        categories: categories ?? this.categories,
-        accounts: accounts ?? this.accounts,
-        dues: dues ?? this.dues,
-        payments: payments ?? this.payments,
-        reserve: reserve ?? this.reserve,
-        goals: goals ?? this.goals,
-      );
+  }) => Ledger(
+    categories: categories ?? this.categories,
+    accounts: accounts ?? this.accounts,
+    dues: dues ?? this.dues,
+    payments: payments ?? this.payments,
+    reserve: reserve ?? this.reserve,
+    goals: goals ?? this.goals,
+  );
 
   Map<String, dynamic> toJson() => {
-        'version': 1,
-        'categories': categories.map((e) => e.toJson()).toList(),
-        'accounts': accounts.map((e) => e.toJson()).toList(),
-        'dues': dues.map((e) => e.toJson()).toList(),
-        'payments': payments.map((e) => e.toJson()).toList(),
-        'reserve': reserve,
-        'goals': goals.map((e) => e.toJson()).toList(),
-      };
+    'version': 1,
+    'categories': categories.map((e) => e.toJson()).toList(),
+    'accounts': accounts.map((e) => e.toJson()).toList(),
+    'dues': dues.map((e) => e.toJson()).toList(),
+    'payments': payments.map((e) => e.toJson()).toList(),
+    'reserve': reserve,
+    'goals': goals.map((e) => e.toJson()).toList(),
+  };
 
   factory Ledger.fromJson(Map<String, dynamic> j) {
     List<T> list<T>(String k, T Function(Map<String, dynamic>) f) =>
@@ -307,8 +300,7 @@ class Ledger {
   Due? due(String id) => dues.where((d) => d.id == id).firstOrNull;
   Category? category(String? id) => id == null ? null : categories.where((c) => c.id == id).firstOrNull;
 
-  double paidFor(String dueId) =>
-      payments.where((p) => p.dueId == dueId).fold(0.0, (s, p) => s + p.amount);
+  double paidFor(String dueId) => payments.where((p) => p.dueId == dueId).fold(0.0, (s, p) => s + p.amount);
 
   double remainingFor(Due d) => (d.amount - paidFor(d.id)).clamp(0, double.infinity).toDouble();
 
@@ -331,11 +323,9 @@ class Ledger {
   List<Payment> paymentsFor(String accountId) =>
       payments.where((p) => p.accountId == accountId).toList()..sort((a, b) => b.paidOn.compareTo(a.paidOn));
 
-  List<Due> get openDues =>
-      dues.where((d) => !isPaid(d)).toList()..sort((a, b) => a.dueDate.compareTo(b.dueDate));
+  List<Due> get openDues => dues.where((d) => !isPaid(d)).toList()..sort((a, b) => a.dueDate.compareTo(b.dueDate));
 
-  double outstandingFor(String accountId) =>
-      duesFor(accountId).fold(0.0, (s, d) => s + remainingFor(d));
+  double outstandingFor(String accountId) => duesFor(accountId).fold(0.0, (s, d) => s + remainingFor(d));
 
   double get totalOutstanding => openDues.fold(0.0, (s, d) => s + remainingFor(d));
 

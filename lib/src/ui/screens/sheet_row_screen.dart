@@ -28,7 +28,13 @@ class SheetRowScreen extends ConsumerWidget {
       loading: () => const Scaffold(body: SkeletonList(rows: 5, header: false)),
       error: (e, _) => Scaffold(
         appBar: AppBar(),
-        body: EmptyState(icon: Icons.error_outline, title: '$e'),
+        body: Center(
+          child: ErrorState(
+            title: 'Could not open this entry',
+            error: e,
+            onRetry: () => ref.invalidate(sheetSourceProvider),
+          ),
+        ),
       ),
       data: (t) => _RowEditor(
         key: ValueKey('$tab-$row'),
@@ -537,7 +543,7 @@ class _RowEditorState extends ConsumerState<_RowEditor> {
       if (mounted) context.pop();
     } catch (e) {
       if (mounted) setState(() => _saving = false);
-      messenger.showSnackBar(SnackBar(content: Text('$e')));
+      messenger.showSnackBar(SnackBar(content: Text(friendlyError(e))));
     }
   }
 
@@ -561,14 +567,16 @@ class _RowEditorState extends ConsumerState<_RowEditor> {
       return;
     }
     setState(() => _saving = true);
-    final row = widget.existing?.number ?? t.nextRow;
     try {
+      final row =
+          widget.existing?.number ??
+          (await freshTable(ref, (id: widget.sheetId, tab: widget.tab.title, gid: widget.tab.gid))).nextRow;
       await _write(row, cells);
       messenger.showSnackBar(SnackBar(content: Text('Saved to ${widget.tab.title}')));
       if (mounted) context.pop();
     } catch (e) {
       if (mounted) setState(() => _saving = false);
-      messenger.showSnackBar(SnackBar(content: Text('$e')));
+      messenger.showSnackBar(SnackBar(content: Text(friendlyError(e))));
     }
   }
 }

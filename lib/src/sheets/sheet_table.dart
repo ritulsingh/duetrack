@@ -36,14 +36,14 @@ class SheetColumn {
   bool get isMonthOnly => kind == ColumnKind.date && !(datePattern?.contains('d') ?? true);
 
   SheetColumn withPrefilled(bool v) => SheetColumn(
-        index: index,
-        header: header,
-        kind: kind,
-        formula: formula,
-        datePattern: datePattern,
-        choices: choices,
-        prefilled: v,
-      );
+    index: index,
+    header: header,
+    kind: kind,
+    formula: formula,
+    datePattern: datePattern,
+    choices: choices,
+    prefilled: v,
+  );
 }
 
 class SheetRow {
@@ -93,7 +93,8 @@ class SheetTable {
   /// the formula down in Google Sheets.
   String? formulaFor(SheetColumn col, int row) {
     if (!col.formula) return null;
-    String at(int r) => r - 1 >= 0 && r - 1 < formulas.length && col.index < formulas[r - 1].length ? formulas[r - 1][col.index] : '';
+    String at(int r) =>
+        r - 1 >= 0 && r - 1 < formulas.length && col.index < formulas[r - 1].length ? formulas[r - 1][col.index] : '';
     final own = at(row);
     if (own.startsWith('=')) return own;
     for (var r = row - 1; r > headerRow; r--) {
@@ -107,7 +108,13 @@ class SheetTable {
   /// hour-by-hour activity log. Such tabs get a grid editor.
   List<SheetColumn> get gridColumns {
     final c = columns
-        .where((c) => !c.formula && c.kind == ColumnKind.number && c.choices.isNotEmpty && c.choices.every((v) => int.tryParse(v) != null))
+        .where(
+          (c) =>
+              !c.formula &&
+              c.kind == ColumnKind.number &&
+              c.choices.isNotEmpty &&
+              c.choices.every((v) => int.tryParse(v) != null),
+        )
         .toList();
     return c.length >= 6 ? c : const [];
   }
@@ -165,22 +172,30 @@ class SheetTable {
     return text.first;
   }
 
-  SheetColumn? get amountColumn => columns.where((c) => c.kind == ColumnKind.number && !c.formula && c.choices.isEmpty).firstOrNull;
+  SheetColumn? get amountColumn =>
+      columns.where((c) => c.kind == ColumnKind.number && !c.formula && c.choices.isEmpty).firstOrNull;
+
   /// Prefer a column with a full date ("Date") over a month-only one.
   SheetColumn? get dateColumn {
     final dates = columns.where((c) => c.kind == ColumnKind.date).toList();
     return dates.where((c) => c.datePattern?.contains('d') ?? false).firstOrNull ?? dates.firstOrNull;
   }
+
   /// The category column: one named like "Category" if there is one, else
   /// the first column picked from a short list.
   SheetColumn? get tagColumn {
     final listed = columns.where((c) => c.kind == ColumnKind.text && c.choices.isNotEmpty).toList();
-    return listed.where((c) => RegExp(r'categ|type|head|kind|tag', caseSensitive: false).hasMatch(c.header)).firstOrNull ??
+    return listed
+            .where((c) => RegExp(r'categ|type|head|kind|tag', caseSensitive: false).hasMatch(c.header))
+            .firstOrNull ??
         listed.where((c) => !_paymentHeader.hasMatch(c.header)).firstOrNull ??
         listed.firstOrNull;
   }
 
-  static final _paymentHeader = RegExp(r'pa(id|y)|mode|method|via|account|source|card|bank|wallet|upi', caseSensitive: false);
+  static final _paymentHeader = RegExp(
+    r'pa(id|y)|mode|method|via|account|source|card|bank|wallet|upi',
+    caseSensitive: false,
+  );
 
   /// Other columns filled from a short list (like "Paid via"), payment
   /// ones first. Shown as chips when adding an expense.
@@ -252,19 +267,20 @@ class SheetTable {
         }
       }
       final looksDate = sample.isNotEmpty && best * 10 >= sample.length * 6;
-      final looksNumber = sample.isNotEmpty && sample.where((v) => cleanNumber(v) != null).length * 10 >= sample.length * 6;
+      final looksNumber =
+          sample.isNotEmpty && sample.where((v) => cleanNumber(v) != null).length * 10 >= sample.length * 6;
       final kind = looksDate
           ? ColumnKind.date
           : looksNumber
-              ? ColumnKind.number
-              : sample.isNotEmpty
-                  ? ColumnKind.text
-                  // A new, empty sheet: go by the header's name.
-                  : RegExp(r'date|day|when', caseSensitive: false).hasMatch(label)
-                      ? ColumnKind.date
-                      : RegExp(r'\b(amount|price|cost|spent|total|rs|inr)\b|₹', caseSensitive: false).hasMatch(label)
-                          ? ColumnKind.number
-                          : ColumnKind.text;
+          ? ColumnKind.number
+          : sample.isNotEmpty
+          ? ColumnKind.text
+          // A new, empty sheet: go by the header's name.
+          : RegExp(r'date|day|when', caseSensitive: false).hasMatch(label)
+          ? ColumnKind.date
+          : RegExp(r'\b(amount|price|cost|spent|total|rs|inr)\b|₹', caseSensitive: false).hasMatch(label)
+          ? ColumnKind.number
+          : ColumnKind.text;
 
       final counts = <String, int>{};
       for (final v in vals) {
@@ -275,14 +291,16 @@ class SheetTable {
           ? (counts.keys.toList()..sort((a, b) => counts[b]!.compareTo(counts[a]!)))
           : const <String>[];
 
-      columns.add(SheetColumn(
-        index: c,
-        header: label.isEmpty ? 'Column ${columnLetter(c)}' : label,
-        kind: kind,
-        formula: isFormula,
-        datePattern: kind == ColumnKind.date ? (looksDate ? pattern : 'd MMMM yyyy') : null,
-        choices: choices,
-      ));
+      columns.add(
+        SheetColumn(
+          index: c,
+          header: label.isEmpty ? 'Column ${columnLetter(c)}' : label,
+          kind: kind,
+          formula: isFormula,
+          datePattern: kind == ColumnKind.date ? (looksDate ? pattern : 'd MMMM yyyy') : null,
+          choices: choices,
+        ),
+      );
     }
 
     // Many sheets are prepared in advance: a month, a date or a 0-valued
@@ -307,8 +325,9 @@ class SheetTable {
     }
     final meaningful = writable.where((c) => !prefilled.contains(c)).toList();
     // Slots are worth showing when they carry a real date to fill in (daily logs).
-    final showSlots = columns.any((c) =>
-        prefilled.contains(c.index) && c.kind == ColumnKind.date && (c.datePattern?.contains('d') ?? false));
+    final showSlots = columns.any(
+      (c) => prefilled.contains(c.index) && c.kind == ColumnKind.date && (c.datePattern?.contains('d') ?? false),
+    );
 
     final rows = <SheetRow>[];
     int? firstGap;
@@ -326,7 +345,9 @@ class SheetTable {
     // New rows fill the first free row after the header, so totals or notes
     // further down the tab are left alone.
     final next = firstGap ?? (values.length > h + 1 ? values.length + 1 : h + 2);
-    final nextCells = next - 1 < values.length ? [for (var c = 0; c < width; c++) at(values, next - 1, c)] : const <String>[];
+    final nextCells = next - 1 < values.length
+        ? [for (var c = 0; c < width; c++) at(values, next - 1, c)]
+        : const <String>[];
     return SheetTable(
       headerRow: h + 1,
       columns: columns,
@@ -402,5 +423,7 @@ String? cleanNumber(String v) {
   final pct = s.endsWith('%');
   final core = pct ? s.substring(0, s.length - 1) : s;
   if (double.tryParse(core) == null) return null;
-  return pct ? '$core%' : core;
+  // "50.00" reads better as "50" in a form; the sheet keeps its own format.
+  final short = core.replaceFirst(RegExp(r'\.0+$'), '');
+  return pct ? '$short%' : short;
 }

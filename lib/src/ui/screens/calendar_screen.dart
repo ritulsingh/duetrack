@@ -45,8 +45,9 @@ class _CalendarScreenState extends State<CalendarScreen> {
       ),
       body: LedgerView(
         builder: (context, ledger) {
-          final monthDues = ledger.dues.where((d) => d.dueDate.year == _month.year && d.dueDate.month == _month.month).toList()
-            ..sort((a, b) => a.dueDate.compareTo(b.dueDate));
+          final monthDues =
+              ledger.dues.where((d) => d.dueDate.year == _month.year && d.dueDate.month == _month.month).toList()
+                ..sort((a, b) => a.dueDate.compareTo(b.dueDate));
           final scheduled = monthDues.where((d) => d.title != 'Paid before DueTrack').toList();
           final total = scheduled.fold(0.0, (s, d) => s + d.amount);
           final left = scheduled.fold(0.0, (s, d) => s + ledger.remainingFor(d));
@@ -65,7 +66,11 @@ class _CalendarScreenState extends State<CalendarScreen> {
               children: [
                 Row(
                   children: [
-                    IconButton(tooltip: 'Previous month', onPressed: () => _shift(-1), icon: const Icon(Icons.chevron_left)),
+                    IconButton(
+                      tooltip: 'Previous month',
+                      onPressed: () => _shift(-1),
+                      icon: const Icon(Icons.chevron_left),
+                    ),
                     Expanded(
                       child: Column(
                         children: [
@@ -85,7 +90,11 @@ class _CalendarScreenState extends State<CalendarScreen> {
                         ],
                       ),
                     ),
-                    IconButton(tooltip: 'Next month', onPressed: () => _shift(1), icon: const Icon(Icons.chevron_right)),
+                    IconButton(
+                      tooltip: 'Next month',
+                      onPressed: () => _shift(1),
+                      icon: const Icon(Icons.chevron_right),
+                    ),
                   ],
                 ),
                 const SizedBox(height: 4),
@@ -158,7 +167,13 @@ class _MonthGrid extends StatelessWidget {
   final DateTime month;
   final DateTime? selected;
   final ValueChanged<DateTime> onSelect;
-  const _MonthGrid({super.key, required this.ledger, required this.month, required this.selected, required this.onSelect});
+  const _MonthGrid({
+    super.key,
+    required this.ledger,
+    required this.month,
+    required this.selected,
+    required this.onSelect,
+  });
 
   @override
   Widget build(BuildContext context) {

@@ -22,7 +22,8 @@ bool _real(Due d) => d.title != 'Paid before DueTrack';
 /// Distinct chart colours: loans ranked by what's owed, one palette colour
 /// each, so two loans never share a colour.
 Map<String, Color> lenderColors(Ledger ledger) {
-  final ranked = [...ledger.accounts]..sort((a, b) => ledger.outstandingFor(b.id).compareTo(ledger.outstandingFor(a.id)));
+  final ranked = [...ledger.accounts]
+    ..sort((a, b) => ledger.outstandingFor(b.id).compareTo(ledger.outstandingFor(a.id)));
   return {for (final (i, a) in ranked.indexed) a.id: chartPalette[i % chartPalette.length]};
 }
 
@@ -47,15 +48,18 @@ class ProgressRing extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => TweenAnimationBuilder<double>(
-        tween: Tween(end: value.clamp(0.0, 1.0)),
-        duration: const Duration(milliseconds: 900),
-        curve: Motion.curve,
-        builder: (_, v, child) => SizedBox.square(
-          dimension: size,
-          child: CustomPaint(painter: _RingPainter(v, color, track, stroke), child: Center(child: child)),
-        ),
-        child: child,
-      );
+    tween: Tween(end: value.clamp(0.0, 1.0)),
+    duration: const Duration(milliseconds: 900),
+    curve: Motion.curve,
+    builder: (_, v, child) => SizedBox.square(
+      dimension: size,
+      child: CustomPaint(
+        painter: _RingPainter(v, color, track, stroke),
+        child: Center(child: child),
+      ),
+    ),
+    child: child,
+  );
 }
 
 class _RingPainter extends CustomPainter {
@@ -106,79 +110,113 @@ class _MonthlyOutgoChartState extends State<MonthlyOutgoChart> {
     final maxY = totals.fold(0.0, math.max);
     if (maxY == 0) return const SizedBox.shrink();
     final shown = _touched ?? 0;
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(DateFormat('MMMM yyyy').format(months[shown]), style: TextStyle(color: c.onSurfaceVariant, fontSize: 12)),
-            Text(money(totals[shown].roundToDouble()),
-                style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700, fontFeatures: tabular)),
-          ]),
-        ),
-        if (totals.last < totals.first)
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-            decoration: BoxDecoration(color: const Color(0xFF22A06B).withValues(alpha: .15), borderRadius: BorderRadius.circular(99)),
-            child: Text('↓ ${_compact(totals.first - totals.last)}/mo in a year',
-                style: const TextStyle(color: Color(0xFF22A06B), fontWeight: FontWeight.w700, fontSize: 12)),
-          ),
-      ]),
-      const SizedBox(height: 14),
-      SizedBox(
-        height: 150,
-        child: BarChart(
-          BarChartData(
-            maxY: maxY * 1.15,
-            alignment: BarChartAlignment.spaceBetween,
-            gridData: FlGridData(
-              show: true,
-              drawVerticalLine: false,
-              horizontalInterval: maxY / 2,
-              getDrawingHorizontalLine: (_) => FlLine(color: c.outlineVariant, strokeWidth: 1, dashArray: [4, 4]),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    DateFormat('MMMM yyyy').format(months[shown]),
+                    style: TextStyle(color: c.onSurfaceVariant, fontSize: 12),
+                  ),
+                  Text(
+                    money(totals[shown].roundToDouble()),
+                    style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700, fontFeatures: tabular),
+                  ),
+                ],
+              ),
             ),
-            borderData: FlBorderData(show: false),
-            titlesData: FlTitlesData(
-              topTitles: const AxisTitles(),
-              rightTitles: const AxisTitles(),
-              leftTitles: const AxisTitles(),
-              bottomTitles: AxisTitles(
-                sideTitles: SideTitles(
-                  showTitles: true,
-                  reservedSize: 22,
-                  getTitlesWidget: (v, _) => Padding(
-                    padding: const EdgeInsets.only(top: 6),
-                    child: Text(DateFormat('MMM').format(months[v.toInt()]).substring(0, 1),
-                        style: TextStyle(fontSize: 11, color: v.toInt() == shown ? c.primary : c.onSurfaceVariant, fontWeight: FontWeight.w600)),
+            if (totals.last < totals.first)
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF22A06B).withValues(alpha: .15),
+                  borderRadius: BorderRadius.circular(99),
+                ),
+                child: Text(
+                  '↓ ${_compact(totals.first - totals.last)}/mo in a year',
+                  style: const TextStyle(color: Color(0xFF22A06B), fontWeight: FontWeight.w700, fontSize: 12),
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        SizedBox(
+          height: 150,
+          child: BarChart(
+            BarChartData(
+              maxY: maxY * 1.15,
+              alignment: BarChartAlignment.spaceBetween,
+              gridData: FlGridData(
+                show: true,
+                drawVerticalLine: false,
+                horizontalInterval: maxY / 2,
+                getDrawingHorizontalLine: (_) => FlLine(color: c.outlineVariant, strokeWidth: 1, dashArray: [4, 4]),
+              ),
+              borderData: FlBorderData(show: false),
+              titlesData: FlTitlesData(
+                topTitles: const AxisTitles(),
+                rightTitles: const AxisTitles(),
+                leftTitles: const AxisTitles(),
+                bottomTitles: AxisTitles(
+                  sideTitles: SideTitles(
+                    showTitles: true,
+                    reservedSize: 22,
+                    getTitlesWidget: (v, _) => Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: Text(
+                        DateFormat('MMM').format(months[v.toInt()]).substring(0, 1),
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: v.toInt() == shown ? c.primary : c.onSurfaceVariant,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
                   ),
                 ),
               ),
-            ),
-            barTouchData: BarTouchData(
-              enabled: true,
-              handleBuiltInTouches: false,
-              touchCallback: (e, r) {
-                if (r?.spot != null && e.isInterestedForInteractions) setState(() => _touched = r!.spot!.touchedBarGroupIndex);
-              },
-            ),
-            barGroups: [
-              for (var i = 0; i < 12; i++)
-                BarChartGroupData(x: i, barRods: [
-                  BarChartRodData(
-                    toY: totals[i],
-                    width: 16,
-                    borderRadius: BorderRadius.circular(6),
-                    gradient: i == shown
-                        ? const LinearGradient(colors: [brandAccent, brand], begin: Alignment.topCenter, end: Alignment.bottomCenter)
-                        : null,
-                    color: i == shown ? null : c.primary.withValues(alpha: .28),
+              barTouchData: BarTouchData(
+                enabled: true,
+                handleBuiltInTouches: false,
+                touchCallback: (e, r) {
+                  if (r?.spot != null && e.isInterestedForInteractions) {
+                    setState(() => _touched = r!.spot!.touchedBarGroupIndex);
+                  }
+                },
+              ),
+              barGroups: [
+                for (var i = 0; i < 12; i++)
+                  BarChartGroupData(
+                    x: i,
+                    barRods: [
+                      BarChartRodData(
+                        toY: totals[i],
+                        width: 16,
+                        borderRadius: BorderRadius.circular(6),
+                        gradient: i == shown
+                            ? const LinearGradient(
+                                colors: [brandAccent, brand],
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                              )
+                            : null,
+                        color: i == shown ? null : c.primary.withValues(alpha: .28),
+                      ),
+                    ],
                   ),
-                ]),
-            ],
+              ],
+            ),
+            duration: Motion.medium,
           ),
-          duration: Motion.medium,
         ),
-      ),
-    ]);
+      ],
+    );
   }
 }
 
@@ -197,44 +235,71 @@ class OwedDonut extends StatelessWidget {
     final total = parts.fold(0.0, (s, p) => s + p.$2);
     if (total == 0) return const SizedBox.shrink();
     final colors = lenderColors(ledger);
-    return Row(children: [
-      SizedBox.square(
-        dimension: 130,
-        child: Stack(alignment: Alignment.center, children: [
-          PieChart(
-            PieChartData(
-              sectionsSpace: 2,
-              centerSpaceRadius: 44,
-              startDegreeOffset: -90,
-              sections: [
-                for (final (a, v) in parts)
-                  PieChartSectionData(value: v, color: colors[a.id], radius: 18, showTitle: false),
-              ],
-            ),
-            duration: Motion.slow,
+    return Row(
+      children: [
+        SizedBox.square(
+          dimension: 130,
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              PieChart(
+                PieChartData(
+                  sectionsSpace: 2,
+                  centerSpaceRadius: 44,
+                  startDegreeOffset: -90,
+                  sections: [
+                    for (final (a, v) in parts)
+                      PieChartSectionData(value: v, color: colors[a.id], radius: 18, showTitle: false),
+                  ],
+                ),
+                duration: Motion.slow,
+              ),
+              Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(_compact(total), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 18)),
+                  Text('owed', style: TextStyle(color: c.onSurfaceVariant, fontSize: 11)),
+                ],
+              ),
+            ],
           ),
-          Column(mainAxisSize: MainAxisSize.min, children: [
-            Text(_compact(total), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 18)),
-            Text('owed', style: TextStyle(color: c.onSurfaceVariant, fontSize: 11)),
-          ]),
-        ]),
-      ),
-      const SizedBox(width: 18),
-      Expanded(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          for (final (a, v) in parts.take(6))
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 3),
-              child: Row(children: [
-                Container(width: 10, height: 10, decoration: BoxDecoration(color: colors[a.id], borderRadius: BorderRadius.circular(3))),
-                const SizedBox(width: 8),
-                Expanded(child: Text(a.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13))),
-                Text('${(v / total * 100).round()}%', style: TextStyle(color: c.onSurfaceVariant, fontSize: 12, fontFeatures: tabular)),
-              ]),
-            ),
-        ]),
-      ),
-    ]);
+        ),
+        const SizedBox(width: 18),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (final (a, v) in parts.take(6))
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 3),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 10,
+                        height: 10,
+                        decoration: BoxDecoration(color: colors[a.id], borderRadius: BorderRadius.circular(3)),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          a.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 13),
+                        ),
+                      ),
+                      Text(
+                        '${(v / total * 100).round()}%',
+                        style: TextStyle(color: c.onSurfaceVariant, fontSize: 12, fontFeatures: tabular),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
   }
 }
 
@@ -261,59 +326,84 @@ class PayoffTimeline extends StatelessWidget {
     final colors = lenderColors(ledger);
     final end = rows.last.$2;
     final span = math.max(1, end.difference(today).inDays);
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Row(children: [
-        const Icon(Icons.flag_rounded, color: Color(0xFF22A06B), size: 20),
-        const SizedBox(width: 6),
-        Text('Debt-free by ${DateFormat('MMM yyyy').format(end)}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
-      ]),
-      Text('${(end.difference(today).inDays / 30.4).round()} months to go', style: TextStyle(color: c.onSurfaceVariant, fontSize: 12)),
-      const SizedBox(height: 14),
-      for (final (i, (a, last, _)) in rows.indexed)
-        FadeSlideIn(
-          index: i,
-          child: InkWell(
-            borderRadius: BorderRadius.circular(10),
-            onTap: () => context.push('/account/${a.id}'),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 6),
-              child: Row(children: [
-                SizedBox(
-                  width: 92,
-                  child: Text(a.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-                ),
-                Expanded(
-                  child: LayoutBuilder(builder: (_, box) {
-                    final w = box.maxWidth * (last.difference(today).inDays / span).clamp(.04, 1.0);
-                    return Align(
-                      alignment: Alignment.centerLeft,
-                      child: TweenAnimationBuilder<double>(
-                        tween: Tween(begin: 0, end: w),
-                        duration: Motion.slow,
-                        curve: Motion.curve,
-                        builder: (_, v, _) => Container(
-                          width: v,
-                          height: 14,
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(99),
-                            gradient: LinearGradient(colors: [colors[a.id]!.withValues(alpha: .55), colors[a.id]!]),
-                          ),
-                        ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            const Icon(Icons.flag_rounded, color: Color(0xFF22A06B), size: 20),
+            const SizedBox(width: 6),
+            Text(
+              'Debt-free by ${DateFormat('MMM yyyy').format(end)}',
+              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
+            ),
+          ],
+        ),
+        Text(
+          '${(end.difference(today).inDays / 30.4).round()} months to go',
+          style: TextStyle(color: c.onSurfaceVariant, fontSize: 12),
+        ),
+        const SizedBox(height: 14),
+        for (final (i, (a, last, _)) in rows.indexed)
+          FadeSlideIn(
+            index: i,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(10),
+              onTap: () => context.push('/account/${a.id}'),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Row(
+                  children: [
+                    SizedBox(
+                      width: 92,
+                      child: Text(
+                        a.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
                       ),
-                    );
-                  }),
+                    ),
+                    Expanded(
+                      child: LayoutBuilder(
+                        builder: (_, box) {
+                          final w = box.maxWidth * (last.difference(today).inDays / span).clamp(.04, 1.0);
+                          return Align(
+                            alignment: Alignment.centerLeft,
+                            child: TweenAnimationBuilder<double>(
+                              tween: Tween(begin: 0, end: w),
+                              duration: Motion.slow,
+                              curve: Motion.curve,
+                              builder: (_, v, _) => Container(
+                                width: v,
+                                height: 14,
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(99),
+                                  gradient: LinearGradient(
+                                    colors: [colors[a.id]!.withValues(alpha: .55), colors[a.id]!],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    SizedBox(
+                      width: 56,
+                      child: Text(
+                        DateFormat("MMM ''yy").format(last),
+                        textAlign: TextAlign.right,
+                        style: TextStyle(color: c.onSurfaceVariant, fontSize: 12, fontFeatures: tabular),
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(width: 8),
-                SizedBox(
-                  width: 56,
-                  child: Text(DateFormat("MMM ''yy").format(last),
-                      textAlign: TextAlign.right, style: TextStyle(color: c.onSurfaceVariant, fontSize: 12, fontFeatures: tabular)),
-                ),
-              ]),
+              ),
             ),
           ),
-        ),
-    ]);
+      ],
+    );
   }
 }
 
@@ -372,26 +462,31 @@ class BalanceChart extends StatelessWidget {
                   if (i < 0 || i >= dues.length) return const SizedBox.shrink();
                   return Padding(
                     padding: const EdgeInsets.only(top: 6),
-                    child: Text(DateFormat("MMM ''yy").format(dues[i].dueDate), style: TextStyle(fontSize: 10, color: c.onSurfaceVariant)),
+                    child: Text(
+                      DateFormat("MMM ''yy").format(dues[i].dueDate),
+                      style: TextStyle(fontSize: 10, color: c.onSurfaceVariant),
+                    ),
                   );
                 },
               ),
             ),
           ),
-          extraLinesData: ExtraLinesData(verticalLines: [
-            VerticalLine(
-              x: paid,
-              color: c.onSurfaceVariant.withValues(alpha: .6),
-              strokeWidth: 1,
-              dashArray: [3, 3],
-              label: VerticalLineLabel(
-                show: true,
-                alignment: Alignment.topRight,
-                style: TextStyle(fontSize: 10, color: c.onSurfaceVariant, fontWeight: FontWeight.w700),
-                labelResolver: (_) => 'Now',
+          extraLinesData: ExtraLinesData(
+            verticalLines: [
+              VerticalLine(
+                x: paid,
+                color: c.onSurfaceVariant.withValues(alpha: .6),
+                strokeWidth: 1,
+                dashArray: [3, 3],
+                label: VerticalLineLabel(
+                  show: true,
+                  alignment: Alignment.topRight,
+                  style: TextStyle(fontSize: 10, color: c.onSurfaceVariant, fontWeight: FontWeight.w700),
+                  labelResolver: (_) => 'Now',
+                ),
               ),
-            ),
-          ]),
+            ],
+          ),
           lineTouchData: const LineTouchData(enabled: false),
           lineBarsData: [
             LineChartBarData(
@@ -404,7 +499,8 @@ class BalanceChart extends StatelessWidget {
               dotData: FlDotData(
                 show: true,
                 checkToShowDot: (s, _) => s.x == paid,
-                getDotPainter: (_, _, _, _) => FlDotCirclePainter(radius: 5, color: color, strokeWidth: 2, strokeColor: Colors.white),
+                getDotPainter: (_, _, _, _) =>
+                    FlDotCirclePainter(radius: 5, color: color, strokeWidth: 2, strokeColor: Colors.white),
               ),
               belowBarData: BarAreaData(
                 show: true,
@@ -462,27 +558,52 @@ class UpcomingStrip extends StatelessWidget {
                       borderRadius: BorderRadius.circular(20),
                       border: Border.all(color: hot ? s.color.withValues(alpha: .6) : c.outlineVariant),
                     ),
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Row(children: [
-                        Text('${d.dueDate.day}', style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w700, height: 1)),
-                        const SizedBox(width: 4),
-                        Text(DateFormat('MMM').format(d.dueDate), style: TextStyle(color: c.onSurfaceVariant, fontWeight: FontWeight.w600)),
-                      ]),
-                      Text(DateFormat('EEEE').format(d.dueDate), style: TextStyle(color: hot ? s.color : c.onSurfaceVariant, fontSize: 12)),
-                      const Spacer(),
-                      Row(children: [
-                        Container(
-                          width: 8,
-                          height: 8,
-                          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Text(
+                              '${d.dueDate.day}',
+                              style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w700, height: 1),
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              DateFormat('MMM').format(d.dueDate),
+                              style: TextStyle(color: c.onSurfaceVariant, fontWeight: FontWeight.w600),
+                            ),
+                          ],
                         ),
-                        const SizedBox(width: 6),
-                        Expanded(child: Text(a?.name ?? '', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12))),
-                      ]),
-                      const SizedBox(height: 2),
-                      Text(money(ledger.remainingFor(d).roundToDouble()),
-                          style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16, fontFeatures: tabular)),
-                    ]),
+                        Text(
+                          DateFormat('EEEE').format(d.dueDate),
+                          style: TextStyle(color: hot ? s.color : c.onSurfaceVariant, fontSize: 12),
+                        ),
+                        const Spacer(),
+                        Row(
+                          children: [
+                            Container(
+                              width: 8,
+                              height: 8,
+                              decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+                            ),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: Text(
+                                a?.name ?? '',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontSize: 12),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          money(ledger.remainingFor(d).roundToDouble()),
+                          style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16, fontFeatures: tabular),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),

@@ -25,115 +25,129 @@ class SettingsScreen extends ConsumerWidget {
     final mode = ref.watch(themeModeProvider);
     return Scaffold(
       appBar: AppBar(title: const Text('Profile')),
-      body: LedgerView(builder: (context, ledger) {
-        return ListView(padding: const EdgeInsets.fromLTRB(16, 0, 16, 170), children: [
-          const SectionHeader('Account & backup'),
-          const CloudCard(),
-          const SectionHeader('Security'),
-          Card(
-            child: SwitchListTile(
-              secondary: const Icon(Icons.fingerprint),
-              title: const Text('App lock'),
-              subtitle: const Text('Fingerprint, Face ID or phone PIN to open DueTrack'),
-              value: ref.watch(appLockProvider),
-              onChanged: (v) async {
-                final msg = await ref.read(appLockProvider.notifier).set(v);
-                if (msg != null && context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
-                }
-              },
-            ),
-          ),
-          const SizedBox(height: 8),
-          const Card(child: _EmiLogSwitch()),
-          const SectionHeader('Reminders'),
-          const ReminderSettings(),
-          const SectionHeader('Money'),
-          Card(
-            child: ListTile(
-              leading: const Icon(Icons.savings_outlined),
-              title: const Text('Money set aside'),
-              subtitle: const Text('Compared with what is due this month on Home'),
-              trailing: Text(money(ledger.reserve), style: const TextStyle(fontWeight: FontWeight.w700)),
-              onTap: () => _editReserve(context, ref, ledger.reserve),
-            ),
-          ),
-          const SizedBox(height: 8),
-          Card(
-            child: ListTile(
-              leading: const Icon(Icons.flag_outlined),
-              title: const Text('Monthly spending limit'),
-              subtitle: const Text('A reminder at 80% and when you go over'),
-              trailing: Text(ref.watch(budgetProvider) == null ? 'Off' : money(ref.watch(budgetProvider)!),
-                  style: const TextStyle(fontWeight: FontWeight.w700)),
-              onTap: () => editBudget(context, ref),
-            ),
-          ),
-          const SectionHeader('Your data'),
-          if (smsSupported) ...[
-            Card(
-              child: SwitchListTile(
-                secondary: const Icon(Icons.sms_outlined),
-                title: const Text('Expenses from bank SMS'),
-                subtitle: const Text('Suggests payments from bank texts. Read only on this phone.'),
-                value: ref.watch(smsSettingsProvider)?.on ?? false,
-                onChanged: (on) async {
-                  final n = ref.read(smsSettingsProvider.notifier);
-                  if (!on) return n.turnOff();
-                  final ok = await n.turnOn();
-                  if (!ok && context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Allow SMS access for DueTrack in your phone settings to use this.')),
-                    );
-                  }
-                },
+      body: LedgerView(
+        builder: (context, ledger) {
+          return ListView(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 170),
+            children: [
+              const SectionHeader('Account & backup'),
+              const CloudCard(),
+              const SectionHeader('Security'),
+              Card(
+                child: SwitchListTile(
+                  secondary: const Icon(Icons.fingerprint),
+                  title: const Text('App lock'),
+                  subtitle: const Text('Fingerprint, Face ID or phone PIN to open DueTrack'),
+                  value: ref.watch(appLockProvider),
+                  onChanged: (v) async {
+                    final msg = await ref.read(appLockProvider.notifier).set(v);
+                    if (msg != null && context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+                    }
+                  },
+                ),
               ),
-            ),
-            const SizedBox(height: 8),
-          ],
-          const LoanImportTile(),
-          const SizedBox(height: 8),
-          Card(
-            child: ListTile(
-              leading: const Icon(Icons.label_outline),
-              title: const Text('Categories'),
-              subtitle: Text('${ledger.categories.length} · decide if part payments are allowed'),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => _CategoriesPage(settings: this))),
-            ),
-          ),
-          const SectionHeader('Appearance'),
-          Card(
-            child: Column(children: [
-              ListTile(
-                leading: const Icon(Icons.tune_rounded),
-                title: const Text('Customize Home'),
-                subtitle: const Text('Choose and reorder what Home shows'),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => showHomeLayoutSheet(context),
+              const SizedBox(height: 8),
+              const Card(child: _EmiLogSwitch()),
+              const SectionHeader('Reminders'),
+              const ReminderSettings(),
+              const SectionHeader('Money'),
+              Card(
+                child: ListTile(
+                  leading: const Icon(Icons.savings_outlined),
+                  title: const Text('Money set aside'),
+                  subtitle: const Text('Compared with what is due this month on Home'),
+                  trailing: Text(money(ledger.reserve), style: const TextStyle(fontWeight: FontWeight.w700)),
+                  onTap: () => _editReserve(context, ref, ledger.reserve),
+                ),
               ),
-              ListTile(
-                leading: const Icon(Icons.lightbulb_outline_rounded),
-                title: const Text('Show tips again'),
-                onTap: () {
-                  ref.read(seenTipsProvider.notifier).reset();
-                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Tips will show again')));
-                },
+              const SizedBox(height: 8),
+              Card(
+                child: ListTile(
+                  leading: const Icon(Icons.flag_outlined),
+                  title: const Text('Monthly spending limit'),
+                  subtitle: const Text('A reminder at 80% and when you go over'),
+                  trailing: Text(
+                    ref.watch(budgetProvider) == null ? 'Off' : money(ref.watch(budgetProvider)!),
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                  onTap: () => editBudget(context, ref),
+                ),
               ),
-            ]),
-          ),
-          const SizedBox(height: 12),
-          SegmentedButton<ThemeMode>(
-            segments: const [
-              ButtonSegment(value: ThemeMode.system, label: Text('System'), icon: Icon(Icons.brightness_auto)),
-              ButtonSegment(value: ThemeMode.light, label: Text('Light'), icon: Icon(Icons.light_mode)),
-              ButtonSegment(value: ThemeMode.dark, label: Text('Dark'), icon: Icon(Icons.dark_mode)),
+              const SectionHeader('Your data'),
+              if (smsSupported) ...[
+                Card(
+                  child: SwitchListTile(
+                    secondary: const Icon(Icons.sms_outlined),
+                    title: const Text('Expenses from bank SMS'),
+                    subtitle: const Text('Suggests payments from bank texts. Read only on this phone.'),
+                    value: ref.watch(smsSettingsProvider)?.on ?? false,
+                    onChanged: (on) async {
+                      final n = ref.read(smsSettingsProvider.notifier);
+                      if (!on) return n.turnOff();
+                      final ok = await n.turnOn();
+                      if (!ok && context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('Allow SMS access for DueTrack in your phone settings to use this.'),
+                          ),
+                        );
+                      }
+                    },
+                  ),
+                ),
+                const SizedBox(height: 8),
+              ],
+              const LoanImportTile(),
+              const SizedBox(height: 8),
+              Card(
+                child: ListTile(
+                  leading: const Icon(Icons.label_outline),
+                  title: const Text('Categories'),
+                  subtitle: Text('${ledger.categories.length} · decide if part payments are allowed'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () =>
+                      Navigator.of(context).push(MaterialPageRoute(builder: (_) => _CategoriesPage(settings: this))),
+                ),
+              ),
+              const SectionHeader('Appearance'),
+              Card(
+                child: Column(
+                  children: [
+                    ListTile(
+                      leading: const Icon(Icons.tune_rounded),
+                      title: const Text('Customize Home'),
+                      subtitle: const Text('Choose and reorder what Home shows'),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => showHomeLayoutSheet(context),
+                    ),
+                    ListTile(
+                      leading: const Icon(Icons.lightbulb_outline_rounded),
+                      title: const Text('Show tips again'),
+                      onTap: () {
+                        ref.read(seenTipsProvider.notifier).reset();
+                        ScaffoldMessenger.of(
+                          context,
+                        ).showSnackBar(const SnackBar(content: Text('Tips will show again')));
+                      },
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+              SegmentedButton<ThemeMode>(
+                segments: const [
+                  ButtonSegment(value: ThemeMode.system, label: Text('System'), icon: Icon(Icons.brightness_auto)),
+                  ButtonSegment(value: ThemeMode.light, label: Text('Light'), icon: Icon(Icons.light_mode)),
+                  ButtonSegment(value: ThemeMode.dark, label: Text('Dark'), icon: Icon(Icons.dark_mode)),
+                ],
+                selected: {mode},
+                onSelectionChanged: (s) => ref.read(themeModeProvider.notifier).set(s.first),
+              ),
             ],
-            selected: {mode},
-            onSelectionChanged: (s) => ref.read(themeModeProvider.notifier).set(s.first),
-          ),
-        ]);
-      }),
+          );
+        },
+      ),
     );
   }
 
@@ -166,15 +180,22 @@ class SettingsScreen extends ConsumerWidget {
       builder: (c) => StatefulBuilder(
         builder: (c, set) => AlertDialog(
           title: Text(existing == null ? 'New category' : 'Rename category'),
-          content: Column(mainAxisSize: MainAxisSize.min, children: [
-            TextField(controller: ctl, autofocus: true, decoration: const InputDecoration(labelText: 'Category name')),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Allow partial payments'),
-              value: partial,
-              onChanged: (v) => set(() => partial = v),
-            ),
-          ]),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: ctl,
+                autofocus: true,
+                decoration: const InputDecoration(labelText: 'Category name'),
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Allow partial payments'),
+                value: partial,
+                onChanged: (v) => set(() => partial = v),
+              ),
+            ],
+          ),
           actions: [
             TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
             TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('Save')),
@@ -184,9 +205,9 @@ class SettingsScreen extends ConsumerWidget {
     );
     if (ok != true || ctl.text.trim().isEmpty) return;
     try {
-      await ref.read(ledgerProvider.notifier).upsertCategory(
-            Category(id: existing?.id ?? newId(), name: ctl.text.trim(), allowPartial: partial),
-          );
+      await ref
+          .read(ledgerProvider.notifier)
+          .upsertCategory(Category(id: existing?.id ?? newId(), name: ctl.text.trim(), allowPartial: partial));
     } catch (e) {
       if (context.mounted) showError(context, e);
     }
@@ -207,30 +228,44 @@ class _CategoriesPage extends ConsumerWidget {
         onPressed: () => settings._editCategory(context, ref, null),
         child: const Icon(Icons.add),
       ),
-      body: LedgerView(builder: (context, ledger) {
-        if (ledger.categories.isEmpty) {
-          return const EmptyState(icon: Icons.label_outline, title: 'No categories', message: 'Add one such as Friends & Family.');
-        }
-        return ListView(padding: const EdgeInsets.all(16), children: [
-          for (final c in ledger.categories)
-            Card(
-              margin: const EdgeInsets.only(bottom: 8),
-              child: ListTile(
-                title: Text(c.name),
-                subtitle: Text(c.allowPartial ? 'Part payments allowed' : 'Full payment only'),
-                onTap: () => settings._editCategory(context, ref, c),
-                trailing: IconButton(
-                  icon: const Icon(Icons.delete_outline),
-                  onPressed: () async {
-                    if (await confirm(context, title: 'Delete ${c.name}?', message: 'Loans in it are kept.', action: 'Delete')) {
-                      await ref.read(ledgerProvider.notifier).deleteCategory(c.id);
-                    }
-                  },
+      body: LedgerView(
+        builder: (context, ledger) {
+          if (ledger.categories.isEmpty) {
+            return const EmptyState(
+              icon: Icons.label_outline,
+              title: 'No categories',
+              message: 'Add one such as Friends & Family.',
+            );
+          }
+          return ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              for (final c in ledger.categories)
+                Card(
+                  margin: const EdgeInsets.only(bottom: 8),
+                  child: ListTile(
+                    title: Text(c.name),
+                    subtitle: Text(c.allowPartial ? 'Part payments allowed' : 'Full payment only'),
+                    onTap: () => settings._editCategory(context, ref, c),
+                    trailing: IconButton(
+                      icon: const Icon(Icons.delete_outline),
+                      onPressed: () async {
+                        if (await confirm(
+                          context,
+                          title: 'Delete ${c.name}?',
+                          message: 'Loans in it are kept.',
+                          action: 'Delete',
+                        )) {
+                          await ref.read(ledgerProvider.notifier).deleteCategory(c.id);
+                        }
+                      },
+                    ),
+                  ),
                 ),
-              ),
-            ),
-        ]);
-      }),
+            ],
+          );
+        },
+      ),
     );
   }
 }
@@ -255,13 +290,13 @@ class _EmiLogSwitchState extends State<_EmiLogSwitch> {
 
   @override
   Widget build(BuildContext context) => SwitchListTile(
-        secondary: const Icon(Icons.playlist_add_check),
-        title: const Text('Add paid EMIs to my sheet'),
-        subtitle: const Text('Logs them in your spending log, category EMI'),
-        value: _on,
-        onChanged: (v) {
-          setState(() => _on = v);
-          EmiLogPref.set(v);
-        },
-      );
+    secondary: const Icon(Icons.playlist_add_check),
+    title: const Text('Add paid EMIs to my sheet'),
+    subtitle: const Text('Logs them in your spending log, category EMI'),
+    value: _on,
+    onChanged: (v) {
+      setState(() => _on = v);
+      EmiLogPref.set(v);
+    },
+  );
 }

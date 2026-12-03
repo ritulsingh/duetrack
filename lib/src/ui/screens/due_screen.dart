@@ -19,166 +19,220 @@ class DueScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return LedgerView(builder: (context, ledger) {
-      final due = ledger.due(id);
-      if (due == null) {
-        return Scaffold(appBar: AppBar(), body: const EmptyState(icon: Icons.error_outline, title: 'This payment was removed.'));
-      }
-      final c = Theme.of(context).colorScheme;
-      final account = ledger.account(due.accountId);
-      final status = ledger.statusOf(due);
-      final isPaid = status == DueStatus.paid;
-      final paid = ledger.paidFor(id);
-      final left = ledger.remainingFor(due);
-      final s = statusStyle(status, c);
-      final days = DateUtils.dateOnly(due.dueDate).difference(DateUtils.dateOnly(DateTime.now())).inDays;
-      final payments = ledger.payments.where((p) => p.dueId == id).toList()..sort((a, b) => b.paidOn.compareTo(a.paidOn));
+    return LedgerView(
+      builder: (context, ledger) {
+        final due = ledger.due(id);
+        if (due == null) {
+          return Scaffold(
+            appBar: AppBar(),
+            body: const EmptyState(icon: Icons.error_outline, title: 'This payment was removed.'),
+          );
+        }
+        final c = Theme.of(context).colorScheme;
+        final account = ledger.account(due.accountId);
+        final status = ledger.statusOf(due);
+        final isPaid = status == DueStatus.paid;
+        final paid = ledger.paidFor(id);
+        final left = ledger.remainingFor(due);
+        final s = statusStyle(status, c);
+        final days = DateUtils.dateOnly(due.dueDate).difference(DateUtils.dateOnly(DateTime.now())).inDays;
+        final payments = ledger.payments.where((p) => p.dueId == id).toList()
+          ..sort((a, b) => b.paidOn.compareTo(a.paidOn));
 
-      return Scaffold(
-        appBar: AppBar(
-          title: Text(account?.name ?? 'Payment', overflow: TextOverflow.ellipsis),
-          actions: [
-            if (account != null)
-              TextButton(onPressed: () => context.push('/account/${account.id}'), child: const Text('View loan')),
-          ],
-        ),
-        body: ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 32), children: [
-          FadeSlideIn(
-            child: Container(
-              padding: const EdgeInsets.all(22),
-              decoration: BoxDecoration(color: c.surfaceContainerLow, borderRadius: BorderRadius.circular(24)),
-              child: Column(children: [
-                Row(children: [
-                  Container(
-                    width: 40,
-                    height: 40,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(color: c.surfaceContainerHigh, shape: BoxShape.circle),
-                    child: Text(
-                      (account?.name ?? '?').characters.first.toUpperCase(),
-                      style: TextStyle(color: c.onSurface, fontWeight: FontWeight.w700, fontSize: 18),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(due.title, style: TextStyle(color: c.onSurface, fontWeight: FontWeight.w700, fontSize: 16)),
-                  ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(color: s.color.withValues(alpha: .14), borderRadius: BorderRadius.circular(99)),
-                    child: Text(s.label, style: TextStyle(color: s.color, fontWeight: FontWeight.w700, fontSize: 12)),
-                  ),
-                ]),
-                const SizedBox(height: 22),
-                ProgressRing(
-                  value: due.amount == 0 ? 1 : paid / due.amount,
-                  size: 170,
-                  stroke: 14,
-                  color: isPaid ? const Color(0xFF22A06B) : (status == DueStatus.overdue ? c.error : c.primary),
-                  track: c.surfaceContainerHighest,
-                  child: Column(mainAxisSize: MainAxisSize.min, children: [
-                    if (isPaid)
-                      const Icon(Icons.check_rounded, color: Color(0xFF22A06B), size: 56)
-                    else ...[
-                      Text(
-                        days < 0 ? '${-days}' : (days == 0 ? 'Today' : '$days'),
-                        style: TextStyle(color: c.onSurface, fontSize: 40, fontWeight: FontWeight.w700, height: 1),
-                      ),
-                      if (days != 0)
-                        Text(days < 0 ? (days == -1 ? 'day late' : 'days late') : (days == 1 ? 'day left' : 'days left'),
-                            style: TextStyle(color: c.onSurfaceVariant, fontSize: 13)),
-                    ],
-                  ]),
-                ),
-                const SizedBox(height: 20),
-                CountUp(
-                  value: isPaid ? due.amount : left,
-                  format: money,
-                  style: TextStyle(color: c.onSurface, fontSize: 34, fontWeight: FontWeight.w700, letterSpacing: -1),
-                ),
-                Text(
-                  isPaid ? 'Paid in full' : 'due ${DateFormat('EEEE, d MMM yyyy').format(due.dueDate)}',
-                  style: TextStyle(color: c.onSurfaceVariant),
-                ),
-                if (paid > 0 && !isPaid || due.minimumDue != null) ...[
-                  const SizedBox(height: 14),
-                  Wrap(spacing: 8, runSpacing: 8, alignment: WrapAlignment.center, children: [
-                    if (paid > 0 && !isPaid) _chip('${money(paid)} paid of ${money(due.amount)}'),
-                    if (due.minimumDue != null) _chip('Minimum ${money(due.minimumDue!)}'),
-                    if (!due.allowPartial) _chip('Full payment only'),
-                  ]),
-                ],
-              ]),
-            ),
-          ),
-          if (!isPaid) ...[
-            const SizedBox(height: 16),
-            FadeSlideIn(
-              index: 1,
-              child: FilledButton.icon(
-                style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(56)),
-                onPressed: () => quickPay(context, ref, ledger, due),
-                icon: const Icon(Icons.check_rounded),
-                label: Text('Mark ${money(left)} as paid'),
-              ),
-            ),
-            if (due.allowPartial) ...[
-              const SizedBox(height: 10),
-              FadeSlideIn(
-                index: 2,
-                child: OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(52)),
-                  onPressed: () => showPaymentSheet(context, dueId: id),
-                  icon: const Icon(Icons.payments_outlined),
-                  label: const Text('Pay part of it'),
-                ),
-              ),
+        return Scaffold(
+          appBar: AppBar(
+            title: Text(account?.name ?? 'Payment', overflow: TextOverflow.ellipsis),
+            actions: [
+              if (account != null)
+                TextButton(onPressed: () => context.push('/account/${account.id}'), child: const Text('View loan')),
             ],
-          ],
-          const SectionHeader('Payment history'),
-          if (payments.isEmpty)
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(20),
-                child: Row(children: [
-                  Icon(Icons.receipt_long_outlined, color: c.onSurfaceVariant),
-                  const SizedBox(width: 12),
-                  Text('No payments yet', style: TextStyle(color: c.onSurfaceVariant)),
-                ]),
+          ),
+          body: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
+            children: [
+              FadeSlideIn(
+                child: Container(
+                  padding: const EdgeInsets.all(22),
+                  decoration: BoxDecoration(color: c.surfaceContainerLow, borderRadius: BorderRadius.circular(24)),
+                  child: Column(
+                    children: [
+                      Row(
+                        children: [
+                          Container(
+                            width: 40,
+                            height: 40,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(color: c.surfaceContainerHigh, shape: BoxShape.circle),
+                            child: Text(
+                              (account?.name ?? '?').characters.first.toUpperCase(),
+                              style: TextStyle(color: c.onSurface, fontWeight: FontWeight.w700, fontSize: 18),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              due.title,
+                              style: TextStyle(color: c.onSurface, fontWeight: FontWeight.w700, fontSize: 16),
+                            ),
+                          ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                            decoration: BoxDecoration(
+                              color: s.color.withValues(alpha: .14),
+                              borderRadius: BorderRadius.circular(99),
+                            ),
+                            child: Text(
+                              s.label,
+                              style: TextStyle(color: s.color, fontWeight: FontWeight.w700, fontSize: 12),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 22),
+                      ProgressRing(
+                        value: due.amount == 0 ? 1 : paid / due.amount,
+                        size: 170,
+                        stroke: 14,
+                        color: isPaid ? const Color(0xFF22A06B) : (status == DueStatus.overdue ? c.error : c.primary),
+                        track: c.surfaceContainerHighest,
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (isPaid)
+                              const Icon(Icons.check_rounded, color: Color(0xFF22A06B), size: 56)
+                            else ...[
+                              Text(
+                                days < 0 ? '${-days}' : (days == 0 ? 'Today' : '$days'),
+                                style: TextStyle(
+                                  color: c.onSurface,
+                                  fontSize: 40,
+                                  fontWeight: FontWeight.w700,
+                                  height: 1,
+                                ),
+                              ),
+                              if (days != 0)
+                                Text(
+                                  days < 0
+                                      ? (days == -1 ? 'day late' : 'days late')
+                                      : (days == 1 ? 'day left' : 'days left'),
+                                  style: TextStyle(color: c.onSurfaceVariant, fontSize: 13),
+                                ),
+                            ],
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 20),
+                      CountUp(
+                        value: isPaid ? due.amount : left,
+                        format: money,
+                        style: TextStyle(
+                          color: c.onSurface,
+                          fontSize: 34,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: -1,
+                        ),
+                      ),
+                      Text(
+                        isPaid ? 'Paid in full' : 'due ${DateFormat('EEEE, d MMM yyyy').format(due.dueDate)}',
+                        style: TextStyle(color: c.onSurfaceVariant),
+                      ),
+                      if (paid > 0 && !isPaid || due.minimumDue != null) ...[
+                        const SizedBox(height: 14),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          alignment: WrapAlignment.center,
+                          children: [
+                            if (paid > 0 && !isPaid) _chip('${money(paid)} paid of ${money(due.amount)}'),
+                            if (due.minimumDue != null) _chip('Minimum ${money(due.minimumDue!)}'),
+                            if (!due.allowPartial) _chip('Full payment only'),
+                          ],
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
               ),
-            )
-          else
-            Card(
-              child: Column(children: [
-                for (final (i, p) in payments.indexed)
+              if (!isPaid) ...[
+                const SizedBox(height: 16),
+                FadeSlideIn(
+                  index: 1,
+                  child: FilledButton.icon(
+                    style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(56)),
+                    onPressed: () => quickPay(context, ref, ledger, due),
+                    icon: const Icon(Icons.check_rounded),
+                    label: Text('Mark ${money(left)} as paid'),
+                  ),
+                ),
+                if (due.allowPartial) ...[
+                  const SizedBox(height: 10),
                   FadeSlideIn(
-                    index: i,
-                    child: ListTile(
-                      leading: Container(
-                        width: 36,
-                        height: 36,
-                        decoration: BoxDecoration(color: const Color(0xFF22A06B).withValues(alpha: .15), shape: BoxShape.circle),
-                        child: const Icon(Icons.check_rounded, color: Color(0xFF22A06B), size: 20),
-                      ),
-                      title: Text(money(p.amount), style: const TextStyle(fontWeight: FontWeight.w700, fontFeatures: tabular)),
-                      subtitle: Text(DateFormat('d MMM yyyy').format(p.paidOn)),
-                      trailing: IconButton(
-                        tooltip: 'Undo payment',
-                        icon: const Icon(Icons.undo_rounded),
-                        onPressed: () => ref.read(ledgerProvider.notifier).deletePayment(p.id),
-                      ),
+                    index: 2,
+                    child: OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+                      onPressed: () => showPaymentSheet(context, dueId: id),
+                      icon: const Icon(Icons.payments_outlined),
+                      label: const Text('Pay part of it'),
                     ),
                   ),
-              ]),
-            ),
-        ]),
-      );
-    });
+                ],
+              ],
+              const SectionHeader('Payment history'),
+              if (payments.isEmpty)
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(20),
+                    child: Row(
+                      children: [
+                        Icon(Icons.receipt_long_outlined, color: c.onSurfaceVariant),
+                        const SizedBox(width: 12),
+                        Text('No payments yet', style: TextStyle(color: c.onSurfaceVariant)),
+                      ],
+                    ),
+                  ),
+                )
+              else
+                Card(
+                  child: Column(
+                    children: [
+                      for (final (i, p) in payments.indexed)
+                        FadeSlideIn(
+                          index: i,
+                          child: ListTile(
+                            leading: Container(
+                              width: 36,
+                              height: 36,
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF22A06B).withValues(alpha: .15),
+                                shape: BoxShape.circle,
+                              ),
+                              child: const Icon(Icons.check_rounded, color: Color(0xFF22A06B), size: 20),
+                            ),
+                            title: Text(
+                              money(p.amount),
+                              style: const TextStyle(fontWeight: FontWeight.w700, fontFeatures: tabular),
+                            ),
+                            subtitle: Text(DateFormat('d MMM yyyy').format(p.paidOn)),
+                            trailing: IconButton(
+                              tooltip: 'Undo payment',
+                              icon: const Icon(Icons.undo_rounded),
+                              onPressed: () => ref.read(ledgerProvider.notifier).deletePayment(p.id),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        );
+      },
+    );
   }
 
   Widget _chip(String t) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-        decoration: BoxDecoration(color: Colors.grey.withValues(alpha: .15), borderRadius: BorderRadius.circular(99)),
-        child: Text(t, style: const TextStyle( fontWeight: FontWeight.w600, fontSize: 12)),
-      );
+    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+    decoration: BoxDecoration(color: Colors.grey.withValues(alpha: .15), borderRadius: BorderRadius.circular(99)),
+    child: Text(t, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
+  );
 }

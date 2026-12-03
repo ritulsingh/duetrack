@@ -15,19 +15,22 @@ import '../widgets/motion.dart';
 import '../widgets/sheet_style.dart';
 import 'home_screen.dart' show editBudget;
 
+/// One expense, with the sheet row it lives on.
+typedef Expense = ({int row, String title, DateTime date, double amount, String category});
+
 /// One month of spending from your log, row by row.
 class MonthReport {
   final double total;
   final Map<String, double> byCategory;
   final List<double> byDay; // index 0 = the 1st
-  final List<({String title, DateTime date, double amount, String category})> entries;
+  final List<Expense> entries;
   const MonthReport(this.total, this.byCategory, this.byDay, this.entries);
 
   factory MonthReport.of(SheetTable t, DateTime month) {
     final days = DateUtils.getDaysInMonth(month.year, month.month);
     final byDay = List<double>.filled(days, 0);
     final byCat = <String, double>{};
-    final entries = <({String title, DateTime date, double amount, String category})>[];
+    final entries = <Expense>[];
     final tag = t.tagColumn;
     final title = descriptionColumnOf(t);
     var total = 0.0;
@@ -39,7 +42,13 @@ class MonthReport {
       byDay[d.day - 1] += a;
       final cat = tag == null ? '' : r.cell(tag.index).trim();
       byCat[cat.isEmpty ? 'Other' : cat] = (byCat[cat.isEmpty ? 'Other' : cat] ?? 0) + a;
-      entries.add((title: title == null ? '' : r.cell(title.index).trim(), date: d, amount: a, category: cat));
+      entries.add((
+        row: r.number,
+        title: title == null ? '' : r.cell(title.index).trim(),
+        date: d,
+        amount: a,
+        category: cat,
+      ));
     }
     return MonthReport(total, byCat, byDay, entries);
   }
@@ -57,7 +66,33 @@ class SpendingScreen extends ConsumerStatefulWidget {
 class _SpendingScreenState extends ConsumerState<SpendingScreen> {
   DateTime _month = DateTime(DateTime.now().year, DateTime.now().month);
   bool _searching = false;
+  bool _showAll = false;
   String _query = '';
+
+  /// Opens the expense's row to change or delete it.
+  void _open(Expense e) {
+    final log = ref.read(spendLogProvider).value;
+    if (log == null) return;
+    final q = {'tab': log.tab.title, 'gid': '${log.tab.gid}', 'row': '${e.row}'};
+    context.push(Uri(path: '/sheet/${log.sheetId}/row', queryParameters: q).toString());
+  }
+
+  /// Expenses grouped by day, newest day first.
+  static List<List<Expense>> _byDay(List<Expense> all) {
+    final days = <DateTime, List<Expense>>{};
+    for (final e in all) {
+      days.putIfAbsent(DateUtils.dateOnly(e.date), () => []).add(e);
+    }
+    final keys = days.keys.toList()..sort((a, b) => b.compareTo(a));
+    return [for (final k in keys) days[k]!.reversed.toList()];
+  }
+
+  static String _dayLabel(DateTime d) {
+    final today = DateUtils.dateOnly(DateTime.now());
+    if (d == today) return 'Today';
+    if (d == today.subtract(const Duration(days: 1))) return 'Yesterday';
+    return DateFormat('EEEE, d MMM').format(d);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -125,20 +160,24 @@ class _SpendingScreenState extends ConsumerState<SpendingScreen> {
   Widget _results(ColorScheme c, SheetTable t) {
     final q = _query.toLowerCase();
     final desc = descriptionColumnOf(t), tag = t.tagColumn;
-    final hits = <({String title, DateTime date, double amount, String category})>[];
+    final hits = <Expense>[];
     for (final r in t.rows) {
       final d = t.dateOf(r), a = t.amountOf(r);
       if (d == null || a == null) continue;
       final title = desc == null ? '' : r.cell(desc.index).trim();
       final cat = tag == null ? '' : r.cell(tag.index).trim();
       if (title.toLowerCase().contains(q) || cat.toLowerCase().contains(q)) {
-        hits.add((title: title, date: d, amount: a, category: cat));
+        hits.add((row: r.number, title: title, date: d, amount: a, category: cat));
       }
     }
     hits.sort((a, b) => b.date.compareTo(a.date));
     final total = hits.fold(0.0, (s, h) => s + h.amount);
     if (hits.isEmpty) {
-      return EmptyState(icon: Icons.search_off_rounded, title: 'Nothing found', message: 'No expenses match "$_query".');
+      return EmptyState(
+        icon: Icons.search_off_rounded,
+        title: 'Nothing found',
+        message: 'No expenses match "$_query".',
+      );
     }
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 40),
@@ -146,28 +185,33 @@ class _SpendingScreenState extends ConsumerState<SpendingScreen> {
         Card(
           child: Padding(
             padding: const EdgeInsets.all(18),
-            child: Row(children: [
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('${hits.length} ${hits.length == 1 ? 'expense' : 'expenses'}',
-                      style: TextStyle(color: c.onSurfaceVariant, fontSize: 13)),
-                  Text(money(total), style: TextStyle(fontWeight: FontWeight.w800, fontSize: 26, fontFeatures: tabular)),
-                ]),
-              ),
-              Text('since ${DateFormat('MMM yyyy').format(hits.last.date)}', style: TextStyle(color: c.onSurfaceVariant, fontSize: 12)),
-            ]),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '${hits.length} ${hits.length == 1 ? 'expense' : 'expenses'}',
+                        style: TextStyle(color: c.onSurfaceVariant, fontSize: 13),
+                      ),
+                      Text(
+                        money(total),
+                        style: TextStyle(fontWeight: FontWeight.w800, fontSize: 26, fontFeatures: tabular),
+                      ),
+                    ],
+                  ),
+                ),
+                Text(
+                  'since ${DateFormat('MMM yyyy').format(hits.last.date)}',
+                  style: TextStyle(color: c.onSurfaceVariant, fontSize: 12),
+                ),
+              ],
+            ),
           ),
         ),
         const SizedBox(height: 12),
-        GroupCard(children: [
-          for (final h in hits.take(200))
-            ListTile(
-              title: Text(h.title.isEmpty ? (h.category.isEmpty ? 'Expense' : h.category) : h.title,
-                  maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600)),
-              subtitle: Text([DateFormat('d MMM yyyy').format(h.date), if (h.category.isNotEmpty) h.category].join(' · ')),
-              trailing: Text(money(h.amount), style: TextStyle(fontWeight: FontWeight.w700, fontFeatures: tabular)),
-            ),
-        ]),
+        GroupCard(children: [for (final h in hits.take(200)) _ExpenseTile(h, onTap: () => _open(h), showYear: true)]),
       ],
     );
   }
@@ -182,7 +226,9 @@ class _SpendingScreenState extends ConsumerState<SpendingScreen> {
     // This month is compared with last month up to the same date, so the
     // 2nd of the month isn't measured against a whole month.
     final day = DateTime.now().day;
-    final prevSoFar = isThisMonth ? prev.entries.where((e) => e.date.day <= day).fold(0.0, (s, e) => s + e.amount) : prev.total;
+    final prevSoFar = isThisMonth
+        ? prev.entries.where((e) => e.date.day <= day).fold(0.0, (s, e) => s + e.amount)
+        : prev.total;
     final diff = r.total - prevSoFar;
 
     final sync = ref.watch(sheetSyncProvider);
@@ -198,7 +244,10 @@ class _SpendingScreenState extends ConsumerState<SpendingScreen> {
             children: [
               IconButton(
                 icon: const Icon(Icons.chevron_left_rounded),
-                onPressed: () => setState(() => _month = prevMonth),
+                onPressed: () => setState(() {
+                  _month = prevMonth;
+                  _showAll = false;
+                }),
               ),
               Expanded(
                 child: Text(
@@ -209,7 +258,12 @@ class _SpendingScreenState extends ConsumerState<SpendingScreen> {
               ),
               IconButton(
                 icon: const Icon(Icons.chevron_right_rounded),
-                onPressed: isThisMonth ? null : () => setState(() => _month = DateTime(_month.year, _month.month + 1)),
+                onPressed: isThisMonth
+                    ? null
+                    : () => setState(() {
+                        _month = DateTime(_month.year, _month.month + 1);
+                        _showAll = false;
+                      }),
               ),
             ],
           ),
@@ -394,27 +448,53 @@ class _SpendingScreenState extends ConsumerState<SpendingScreen> {
             const SectionHeader('Biggest expenses'),
             FadeSlideIn(
               index: 3,
-              child: GroupCard(
-                children: [
-                  for (final e in biggest.take(5))
-                    ListTile(
-                      title: Text(
-                        e.title.isEmpty ? (e.category.isEmpty ? 'Expense' : e.category) : e.title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontWeight: FontWeight.w600),
-                      ),
-                      subtitle: Text(
-                        [DateFormat('d MMM').format(e.date), if (e.category.isNotEmpty) e.category].join(' · '),
-                      ),
-                      trailing: Text(
-                        money(e.amount),
-                        style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15, fontFeatures: tabular),
-                      ),
-                    ),
-                ],
+              child: GroupCard(children: [for (final e in biggest.take(5)) _ExpenseTile(e, onTap: () => _open(e))]),
+            ),
+
+            // Every expense, newest first, tap to fix or delete
+            SectionHeader(
+              'All expenses',
+              trailing: Text(
+                '${r.entries.length}',
+                style: TextStyle(color: c.onSurfaceVariant, fontWeight: FontWeight.w600),
               ),
             ),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10, left: 4),
+              child: Text('Tap one to change or delete it.', style: TextStyle(color: c.onSurfaceVariant, fontSize: 13)),
+            ),
+            for (final day in _byDay(r.entries).take(_showAll ? 999 : 7)) ...[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(4, 8, 4, 6),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        _dayLabel(day.first.date),
+                        style: TextStyle(color: c.onSurfaceVariant, fontWeight: FontWeight.w700, fontSize: 13),
+                      ),
+                    ),
+                    Text(
+                      money(day.fold(0.0, (s, e) => s + e.amount)),
+                      style: TextStyle(
+                        color: c.onSurfaceVariant,
+                        fontWeight: FontWeight.w600,
+                        fontSize: 13,
+                        fontFeatures: tabular,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              GroupCard(children: [for (final e in day) _ExpenseTile(e, onTap: () => _open(e), showDate: false)]),
+            ],
+            if (!_showAll && _byDay(r.entries).length > 7)
+              Center(
+                child: TextButton(
+                  onPressed: () => setState(() => _showAll = true),
+                  child: Text('Show all ${r.entries.length} expenses'),
+                ),
+              ),
           ],
         ],
       ),
@@ -422,9 +502,45 @@ class _SpendingScreenState extends ConsumerState<SpendingScreen> {
   }
 }
 
+/// An expense row: what, when and category, and the amount.
+class _ExpenseTile extends StatelessWidget {
+  final Expense e;
+  final VoidCallback onTap;
+  final bool showDate;
+  final bool showYear;
+  const _ExpenseTile(this.e, {required this.onTap, this.showDate = true, this.showYear = false});
+
+  @override
+  Widget build(BuildContext context) {
+    final sub = [
+      if (showDate) DateFormat(showYear ? 'd MMM yyyy' : 'd MMM').format(e.date),
+      if (e.category.isNotEmpty) e.category,
+    ].join(' · ');
+    return ListTile(
+      onTap: onTap,
+      title: Text(
+        e.title.isEmpty ? (e.category.isEmpty ? 'Expense' : e.category) : e.title,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: const TextStyle(fontWeight: FontWeight.w600),
+      ),
+      subtitle: sub.isEmpty ? null : Text(sub),
+      trailing: Text(
+        money(e.amount),
+        style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15, fontFeatures: tabular),
+      ),
+    );
+  }
+}
+
 String _ordinal(int d) {
   if (d >= 11 && d <= 13) return '${d}th';
-  return switch (d % 10) { 1 => '${d}st', 2 => '${d}nd', 3 => '${d}rd', _ => '${d}th' };
+  return switch (d % 10) {
+    1 => '${d}st',
+    2 => '${d}nd',
+    3 => '${d}rd',
+    _ => '${d}th',
+  };
 }
 
 /// "▲ ₹1,200" or "▼ ₹300" against last month, or "new".
@@ -445,7 +561,11 @@ class _CategoryChange extends StatelessWidget {
     }
     final d = now - before;
     if (d.abs() < 1) {
-      return Text('same', textAlign: TextAlign.right, style: TextStyle(color: c.onSurfaceVariant, fontSize: 11));
+      return Text(
+        'same',
+        textAlign: TextAlign.right,
+        style: TextStyle(color: c.onSurfaceVariant, fontSize: 11),
+      );
     }
     final up = d > 0;
     return Text(

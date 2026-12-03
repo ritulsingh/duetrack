@@ -5,15 +5,17 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   testWidgets('paid-off celebration shows and closes', (t) async {
-    await t.pumpWidget(MaterialApp(
-      theme: buildTheme(Brightness.light),
-      home: Builder(
-        builder: (c) => TextButton(
-          onPressed: () => showLoanClosed(c, name: 'Zype', paid: 34407, emis: 9),
-          child: const Text('go'),
+    await t.pumpWidget(
+      MaterialApp(
+        theme: buildTheme(Brightness.light),
+        home: Builder(
+          builder: (c) => TextButton(
+            onPressed: () => showLoanClosed(c, name: 'Zype', paid: 34407, emis: 9),
+            child: const Text('go'),
+          ),
         ),
       ),
-    ));
+    );
     await t.tap(find.text('go'));
     await t.pump(const Duration(milliseconds: 400));
     await t.pump(const Duration(seconds: 1));

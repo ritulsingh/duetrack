@@ -21,11 +21,19 @@ class SyncBanner extends ConsumerWidget {
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: BoxDecoration(color: c.secondaryContainer, borderRadius: BorderRadius.circular(14)),
-      child: Row(children: [
-        Icon(s.offline ? Icons.cloud_off_rounded : Icons.cloud_upload_outlined, size: 18, color: c.onSecondaryContainer),
-        const SizedBox(width: 10),
-        Expanded(child: Text(text, style: TextStyle(color: c.onSecondaryContainer, fontSize: 12.5, height: 1.35))),
-      ]),
+      child: Row(
+        children: [
+          Icon(
+            s.offline ? Icons.cloud_off_rounded : Icons.cloud_upload_outlined,
+            size: 18,
+            color: c.onSecondaryContainer,
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(text, style: TextStyle(color: c.onSecondaryContainer, fontSize: 12.5, height: 1.35)),
+          ),
+        ],
+      ),
     );
   }
 }

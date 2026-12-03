@@ -37,7 +37,9 @@ class SheetsScreen extends ConsumerWidget {
             const SizedBox(height: 8),
             ...sheets.when(
               loading: () => [const Center(child: CircularProgressIndicator())],
-              error: (e, _) => [Text('$e')],
+              error: (e, _) => [
+                ErrorState(title: 'Could not load your sheets', error: e, onRetry: () => refreshSheets(ref)),
+              ],
               data: (list) => list.isEmpty
                   ? [
                       const EmptyState(
@@ -101,7 +103,7 @@ class SheetsScreen extends ConsumerWidget {
       ref.invalidate(spreadsheetInfoProvider(s.id));
       if (context.mounted) context.push('/sheet/${s.id}');
     } catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text('$e')));
+      messenger.showSnackBar(SnackBar(content: Text(friendlyError(e))));
     }
   }
 }

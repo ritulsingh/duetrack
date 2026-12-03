@@ -35,8 +35,10 @@ final _merchantPatterns = [
   RegExp(r'upi/p2[mp]/\d+/([A-Za-z0-9 &._\-]+?)(?:\s+not\b|\s*$|/)', caseSensitive: false),
   RegExp(r';\s*([A-Za-z0-9 &._\-]+?)\s+credited', caseSensitive: false),
   RegExp(r'\bat\s+([A-Za-z0-9 &._\-*]+?)(?:\s+on\b|\.\s|,|\s+not\b|\s+ref|\s+avl|\s+txn|\s*$)', caseSensitive: false),
-  RegExp(r'\b(?:to|trf to|towards)\s+([A-Za-z0-9 &._@\-]+?)(?:\s+on\b|\.\s|,|\s+ref|\s+upi|\s+not\b|\s+via|\s*$)',
-      caseSensitive: false),
+  RegExp(
+    r'\b(?:to|trf to|towards)\s+([A-Za-z0-9 &._@\-]+?)(?:\s+on\b|\.\s|,|\s+ref|\s+upi|\s+not\b|\s+via|\s*$)',
+    caseSensitive: false,
+  ),
   RegExp(r'\binfo:?\s*([A-Za-z0-9 &._\-/]+?)(?:\.\s|,|\s+avl|\s*$)', caseSensitive: false),
 ];
 
@@ -71,7 +73,9 @@ String _merchant(String body) {
       if (s.contains('@')) s = s.split('@').first;
       s = s.replaceAll(RegExp(r'\d{6,}'), '').replaceAll(RegExp(r'[._\-*]+$'), '').trim();
       final low = s.toLowerCase();
-      if (s.length < 2 || RegExp(r'^(a/?c|ac|acct|account|card|your|bank|you|xx|x\d+|\*+\d*)\b').hasMatch(low)) continue;
+      if (s.length < 2 || RegExp(r'^(a/?c|ac|acct|account|card|your|bank|you|xx|x\d+|\*+\d*)\b').hasMatch(low)) {
+        continue;
+      }
       if (RegExp(r'^\d+$').hasMatch(s)) continue;
       return _title(s.length > 32 ? s.substring(0, 32).trim() : s);
     }

@@ -100,7 +100,14 @@ class NotificationService {
   }
 
   /// Replaces every scheduled reminder with [dues] plus the daily nudge.
-  Future<int> schedule(List<PlannedReminder> dues, {int? dailyMinutes, String? dailyRoute, String? dailySheet, bool loggedToday = false, bool monthlyReport = false}) async {
+  Future<int> schedule(
+    List<PlannedReminder> dues, {
+    int? dailyMinutes,
+    String? dailyRoute,
+    String? dailySheet,
+    bool loggedToday = false,
+    bool monthlyReport = false,
+  }) async {
     await init();
     if (!_ready) return 0;
     await _plugin.cancelAllPendingNotifications();

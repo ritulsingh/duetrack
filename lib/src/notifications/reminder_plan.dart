@@ -48,37 +48,45 @@ List<PlannedReminder> planDueReminders(Ledger ledger, ReminderPrefs prefs, DateT
       final early = _at(day.subtract(Duration(days: prefs.daysBefore)), prefs.dueMinutes);
       if (early.isAfter(now)) {
         final when = prefs.daysBefore == 1 ? 'tomorrow' : 'in ${prefs.daysBefore} days';
-        out.add(PlannedReminder(
-          at: early,
-          title: '${_money(left)} due $when',
-          body: '$name · ${due.title} · ${dayFmt.format(day)}$minNote',
-          payload: payload,
-        ));
+        out.add(
+          PlannedReminder(
+            at: early,
+            title: '${_money(left)} due $when',
+            body: '$name · ${due.title} · ${dayFmt.format(day)}$minNote',
+            payload: payload,
+          ),
+        );
       }
     }
     final onDay = _at(day, prefs.dueMinutes);
     if (onDay.isAfter(now)) {
-      out.add(PlannedReminder(
-        at: onDay,
-        title: '${_money(left)} due today',
-        body: '$name · ${due.title}$minNote. Tap to mark it paid.',
-        payload: payload,
-      ));
+      out.add(
+        PlannedReminder(
+          at: onDay,
+          title: '${_money(left)} due today',
+          body: '$name · ${due.title}$minNote. Tap to mark it paid.',
+          payload: payload,
+        ),
+      );
     }
   }
 
   // One gentle nudge for anything already overdue, at the next reminder time.
-  final overdue = ledger.openDues.where((d) => DateTime(d.dueDate.year, d.dueDate.month, d.dueDate.day).isBefore(today)).toList();
+  final overdue = ledger.openDues
+      .where((d) => DateTime(d.dueDate.year, d.dueDate.month, d.dueDate.day).isBefore(today))
+      .toList();
   if (overdue.isNotEmpty) {
     var at = _at(today, prefs.dueMinutes);
     if (!at.isAfter(now)) at = at.add(const Duration(days: 1));
     final total = overdue.fold(0.0, (s, d) => s + ledger.remainingFor(d));
-    out.add(PlannedReminder(
-      at: at,
-      title: overdue.length == 1 ? '1 payment is overdue' : '${overdue.length} payments are overdue',
-      body: '${_money(total)} still to pay. Tap to review.',
-      payload: overdue.length == 1 ? '/due/${overdue.first.id}' : '/',
-    ));
+    out.add(
+      PlannedReminder(
+        at: at,
+        title: overdue.length == 1 ? '1 payment is overdue' : '${overdue.length} payments are overdue',
+        body: '${_money(total)} still to pay. Tap to review.',
+        payload: overdue.length == 1 ? '/due/${overdue.first.id}' : '/',
+      ),
+    );
   }
 
   out.sort((a, b) => a.at.compareTo(b.at));

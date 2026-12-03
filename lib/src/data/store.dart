@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 import 'package:uuid/uuid.dart';
 
 import '../sheets/loan_import.dart';
@@ -86,11 +87,13 @@ class LedgerNotifier extends AsyncNotifier<Ledger> {
         payments.add(Payment(id: newId(), dueId: due.id, accountId: account.id, amount: emi, paidOn: date));
       }
     }
-    await _commit(_ledger.copyWith(
-      accounts: [..._ledger.accounts, account],
-      dues: [..._ledger.dues, ...dues],
-      payments: [..._ledger.payments, ...payments],
-    ));
+    await _commit(
+      _ledger.copyWith(
+        accounts: [..._ledger.accounts, account],
+        dues: [..._ledger.dues, ...dues],
+        payments: [..._ledger.payments, ...payments],
+      ),
+    );
     return account.id;
   }
 
@@ -102,9 +105,60 @@ class LedgerNotifier extends AsyncNotifier<Ledger> {
   /// paid. Without a tenure, the outstanding balance is split into EMIs from
   /// the next due date (moved forward to the future if it has passed), and
   /// "total paid" is kept as one earlier payment.
+  /// A loan the sheet says is paid off: added with every EMI already paid, so
+  /// it shows under "paid off" and counts in what you've paid over time.
+  /// Lenders repeat (several Slice loans), so the start date goes in the name.
+  Future<bool> _importPaidOff(ImportedLoan l, DateTime day) async {
+    final name = l.start == null ? l.name : '${l.name} · ${DateFormat('d MMM yyyy', 'en_US').format(l.start!)}';
+    if (_ledger.accounts.any(
+      (a) => a.name.trim().toLowerCase() == name.trim().toLowerCase() && (a.principal ?? 0) == l.principal,
+    )) {
+      return false;
+    }
+    final count = (l.paid ?? 0) > 0 ? l.paid! : ((l.tenure ?? 0) > 0 ? l.tenure! : 1);
+    final total = (l.totalPaid ?? 0) > 0 ? l.totalPaid! : l.emi * count;
+    final each = double.parse((total / count).toStringAsFixed(2));
+    var last = l.nextDue ?? l.start ?? day;
+    if (last.isAfter(day)) last = day;
+    final account = Account(
+      id: newId(),
+      type: AccountType.loan,
+      name: name,
+      createdAt: l.start ?? day,
+      principal: l.principal,
+      emi: l.emi,
+      instalments: count,
+      annualRate: l.annualRate,
+      processingFee: l.fee,
+    );
+    final dues = <Due>[];
+    final payments = <Payment>[];
+    for (var n = 0; n < count; n++) {
+      final amount = n == count - 1 ? double.parse((total - each * (count - 1)).toStringAsFixed(2)) : each;
+      final d = Due(
+        id: newId(),
+        accountId: account.id,
+        title: 'EMI ${n + 1} of $count',
+        dueDate: _addMonths(last, n - count + 1),
+        amount: amount,
+      );
+      dues.add(d);
+      payments.add(Payment(id: newId(), dueId: d.id, accountId: account.id, amount: amount, paidOn: d.dueDate));
+    }
+    await _commit(
+      _ledger.copyWith(
+        accounts: [..._ledger.accounts, account],
+        dues: [..._ledger.dues, ...dues],
+        payments: [..._ledger.payments, ...payments],
+      ),
+    );
+    return true;
+  }
+
   Future<bool> importLoan(ImportedLoan l, {DateTime? now}) async {
     final today = now ?? DateTime.now();
     final day = DateTime(today.year, today.month, today.day);
+    if (l.paidOff) return _importPaidOff(l, day);
     if (_ledger.accounts.any((a) => a.name.trim().toLowerCase() == l.name.trim().toLowerCase())) return false;
 
     if (l.tenure != null && l.tenure! > 0 && l.nextDue != null) {
@@ -153,20 +207,24 @@ class LedgerNotifier extends AsyncNotifier<Ledger> {
     final count = (left / l.emi).ceil();
     for (var n = 0; n < count; n++) {
       final amt = left < l.emi ? left : l.emi;
-      dues.add(Due(
-        id: newId(),
-        accountId: account.id,
-        title: 'EMI ${n + 1} of $count',
-        dueDate: _addMonths(date, n),
-        amount: double.parse(amt.toStringAsFixed(2)),
-      ));
+      dues.add(
+        Due(
+          id: newId(),
+          accountId: account.id,
+          title: 'EMI ${n + 1} of $count',
+          dueDate: _addMonths(date, n),
+          amount: double.parse(amt.toStringAsFixed(2)),
+        ),
+      );
       left -= amt;
     }
-    await _commit(_ledger.copyWith(
-      accounts: [..._ledger.accounts, account],
-      dues: [..._ledger.dues, ...dues],
-      payments: [..._ledger.payments, ...payments],
-    ));
+    await _commit(
+      _ledger.copyWith(
+        accounts: [..._ledger.accounts, account],
+        dues: [..._ledger.dues, ...dues],
+        payments: [..._ledger.payments, ...payments],
+      ),
+    );
     return true;
   }
 
@@ -189,10 +247,11 @@ class LedgerNotifier extends AsyncNotifier<Ledger> {
     required double totalBill,
     double? minimumDue,
   }) async {
-    final exists = _ledger.duesFor(accountId).any((d) =>
-        d.title.startsWith('Statement') &&
-        d.dueDate.year == dueDate.year &&
-        d.dueDate.month == dueDate.month);
+    final exists = _ledger
+        .duesFor(accountId)
+        .any(
+          (d) => d.title.startsWith('Statement') && d.dueDate.year == dueDate.year && d.dueDate.month == dueDate.month,
+        );
     if (exists) throw StateError('This card already has a statement for that month.');
     final due = Due(
       id: newId(),
@@ -231,18 +290,17 @@ class LedgerNotifier extends AsyncNotifier<Ledger> {
       amount: repayment,
       allowPartial: false,
     );
-    await _commit(_ledger.copyWith(
-      accounts: [..._ledger.accounts, account],
-      dues: [..._ledger.dues, due],
-    ));
+    await _commit(_ledger.copyWith(accounts: [..._ledger.accounts, account], dues: [..._ledger.dues, due]));
     return account.id;
   }
 
-  Future<void> deleteAccount(String id) => _commit(_ledger.copyWith(
-        accounts: _ledger.accounts.where((a) => a.id != id).toList(),
-        dues: _ledger.dues.where((d) => d.accountId != id).toList(),
-        payments: _ledger.payments.where((p) => p.accountId != id).toList(),
-      ));
+  Future<void> deleteAccount(String id) => _commit(
+    _ledger.copyWith(
+      accounts: _ledger.accounts.where((a) => a.id != id).toList(),
+      dues: _ledger.dues.where((d) => d.accountId != id).toList(),
+      payments: _ledger.payments.where((p) => p.accountId != id).toList(),
+    ),
+  );
 
   // ---------- payments ----------
 
@@ -274,23 +332,39 @@ class LedgerNotifier extends AsyncNotifier<Ledger> {
   /// Fixes a payment entered wrongly: a different amount or day.
   Future<void> updatePayment(String id, {required double amount, required DateTime paidOn}) {
     if (amount <= 0) throw StateError('Enter an amount above zero.');
-    return _commit(_ledger.copyWith(payments: [
-      for (final p in _ledger.payments)
-        p.id == id
-            ? Payment(id: p.id, dueId: p.dueId, accountId: p.accountId, amount: amount, paidOn: paidOn, note: p.note)
-            : p,
-    ]));
+    return _commit(
+      _ledger.copyWith(
+        payments: [
+          for (final p in _ledger.payments)
+            p.id == id
+                ? Payment(
+                    id: p.id,
+                    dueId: p.dueId,
+                    accountId: p.accountId,
+                    amount: amount,
+                    paidOn: paidOn,
+                    note: p.note,
+                  )
+                : p,
+        ],
+      ),
+    );
   }
 
   // ---------- savings goals ----------
 
-  Future<void> saveGoal(Goal g) => _commit(_ledger.copyWith(goals: [
+  Future<void> saveGoal(Goal g) => _commit(
+    _ledger.copyWith(
+      goals: [
         for (final x in _ledger.goals)
           if (x.id != g.id) x,
         g,
-      ]..sort((a, b) => a.createdAt.compareTo(b.createdAt))));
+      ]..sort((a, b) => a.createdAt.compareTo(b.createdAt)),
+    ),
+  );
 
-  Future<void> deleteGoal(String id) => _commit(_ledger.copyWith(goals: _ledger.goals.where((g) => g.id != id).toList()));
+  Future<void> deleteGoal(String id) =>
+      _commit(_ledger.copyWith(goals: _ledger.goals.where((g) => g.id != id).toList()));
 
   /// Puts money in (or takes it out, with a negative amount).
   Future<Goal?> addToGoal(String id, double amount) async {
@@ -308,19 +382,17 @@ class LedgerNotifier extends AsyncNotifier<Ledger> {
 
   Future<void> upsertCategory(Category c) {
     final exists = _ledger.categories.any((x) => x.id == c.id);
-    final dupName = _ledger.categories
-        .any((x) => x.id != c.id && x.name.toLowerCase() == c.name.toLowerCase());
+    final dupName = _ledger.categories.any((x) => x.id != c.id && x.name.toLowerCase() == c.name.toLowerCase());
     if (dupName) throw StateError('This category name is already in use.');
-    return _commit(_ledger.copyWith(
-      categories: exists
-          ? _ledger.categories.map((x) => x.id == c.id ? c : x).toList()
-          : [..._ledger.categories, c],
-    ));
+    return _commit(
+      _ledger.copyWith(
+        categories: exists ? _ledger.categories.map((x) => x.id == c.id ? c : x).toList() : [..._ledger.categories, c],
+      ),
+    );
   }
 
-  Future<void> deleteCategory(String id) => _commit(_ledger.copyWith(
-        categories: _ledger.categories.where((c) => c.id != id).toList(),
-      ));
+  Future<void> deleteCategory(String id) =>
+      _commit(_ledger.copyWith(categories: _ledger.categories.where((c) => c.id != id).toList()));
 
   Future<void> setReserve(double amount) => _commit(_ledger.copyWith(reserve: amount));
 
