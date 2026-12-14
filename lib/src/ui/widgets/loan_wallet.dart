@@ -333,12 +333,14 @@ class _FrontCard extends ConsumerWidget {
                     Row(
                       children: [
                         Text(
-                          '${s.paid} of ${s.total} EMIs paid',
+                          ledger.paidBeforeFor(account.id) > 0
+                              ? '${compactMoney(ledger.paidBeforeFor(account.id))} paid before · ${s.paid} of ${s.total} EMIs'
+                              : '${s.paid} of ${s.total} EMIs paid',
                           style: TextStyle(color: Colors.white.withValues(alpha: .75), fontSize: 12),
                         ),
                         const Spacer(),
                         Text(
-                          '${(s.paid / s.total * 100).round()}%',
+                          '${(ledger.paidShareFor(account.id) * 100).round()}%',
                           style: TextStyle(
                             color: Colors.white.withValues(alpha: .75),
                             fontSize: 12,
@@ -349,7 +351,7 @@ class _FrontCard extends ConsumerWidget {
                     ),
                     const SizedBox(height: 6),
                     AnimatedBar(
-                      value: s.paid / s.total,
+                      value: ledger.paidShareFor(account.id),
                       height: 5,
                       color: mint,
                       background: Colors.white.withValues(alpha: .15),

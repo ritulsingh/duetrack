@@ -6,10 +6,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 typedef HomeSection = ({String id, bool on});
 
 const homeSectionNames = {
+  'briefing': ('Your day', "What's due, today's workout, Ask DueTrack", Icons.wb_sunny_rounded),
   'summary': ('This month', 'Left to pay, debt-free date', Icons.donut_large_rounded),
+  'cashflow': ('Till payday', 'Salary minus EMIs and spending', Icons.account_balance_wallet_rounded),
   'spending': ('Spending', "This month's spending and limit", Icons.receipt_long_rounded),
   'loans': ('Loan cards', 'Your loans as a card stack', Icons.style_rounded),
   'goals': ('Savings goals', "What you're saving for", Icons.savings_rounded),
+  'gym': ('Gym', "Today's workout and your week", Icons.fitness_center_rounded),
 };
 
 final homeLayoutProvider = NotifierProvider<HomeLayout, List<HomeSection>>(HomeLayout.new);
@@ -29,7 +32,17 @@ class HomeLayout extends Notifier<List<HomeSection>> {
       ];
       // Sections added in later versions go at the end, switched on.
       for (final id in homeSectionNames.keys) {
-        if (!saved.any((s) => s.id == id)) saved.add((id: id, on: true));
+        if (saved.any((s) => s.id == id)) continue;
+        // The briefing belongs at the top; anything else new goes last.
+        if (id == 'briefing') {
+          saved.insert(0, (id: id, on: true));
+        } else if (id == 'cashflow') {
+          // Right under the month's loan summary.
+          final at = saved.indexWhere((s) => s.id == 'summary');
+          saved.insert(at < 0 ? saved.length : at + 1, (id: id, on: true));
+        } else {
+          saved.add((id: id, on: true));
+        }
       }
       state = saved;
     });

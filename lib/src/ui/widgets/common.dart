@@ -373,10 +373,10 @@ class DueTile extends ConsumerWidget {
               ),
             ),
             const SizedBox(width: 8),
-            Text(
-              money(paid ? due.amount : remaining),
-              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15, color: paid ? c.onSurfaceVariant : null),
-            ),
+            if (paid)
+              const PaidMark()
+            else
+              Text(money(remaining), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
             if (showPay && !paid && !flat) ...[
               const SizedBox(width: 4),
               IconButton(
@@ -502,4 +502,26 @@ class ErrorState extends StatelessWidget {
 double? parseAmount(String s) {
   final v = double.tryParse(s.replaceAll(',', '').trim());
   return v == null || v < 0 ? null : v;
+}
+
+/// Shown in place of the amount once a payment is done.
+class PaidMark extends StatelessWidget {
+  const PaidMark({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final green = Colors.green.shade600;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(color: green.withValues(alpha: .12), borderRadius: BorderRadius.circular(20)),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.check_rounded, size: 16, color: green),
+          const SizedBox(width: 4),
+          Text('Paid', style: TextStyle(color: green, fontWeight: FontWeight.w700, fontSize: 13)),
+        ],
+      ),
+    );
+  }
 }

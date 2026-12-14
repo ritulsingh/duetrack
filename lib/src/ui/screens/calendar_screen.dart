@@ -52,7 +52,10 @@ class _CalendarScreenState extends State<CalendarScreen> {
           final total = scheduled.fold(0.0, (s, d) => s + d.amount);
           final left = scheduled.fold(0.0, (s, d) => s + ledger.remainingFor(d));
           final sel = _selected;
-          final shown = sel == null ? scheduled : scheduled.where((d) => DateUtils.isSameDay(d.dueDate, sel)).toList();
+          final inView = sel == null ? scheduled : scheduled.where((d) => DateUtils.isSameDay(d.dueDate, sel)).toList();
+          // Still to pay first; paid ones move to their own list below.
+          final shown = inView.where((d) => !ledger.isPaid(d)).toList();
+          final paidShown = inView.where(ledger.isPaid).toList();
 
           return GestureDetector(
             // Swipe left/right to change month.
@@ -124,11 +127,20 @@ class _CalendarScreenState extends State<CalendarScreen> {
                 if (shown.isEmpty)
                   EmptyState(
                     icon: Icons.event_available_outlined,
-                    title: sel == null ? 'Nothing due this month' : 'Nothing due on this day',
+                    title: paidShown.isNotEmpty
+                        ? 'All paid 🎉'
+                        : sel == null
+                        ? 'Nothing due this month'
+                        : 'Nothing due on this day',
                   )
                 else
                   for (final (i, d) in shown.indexed)
                     DueTile(key: ValueKey('${sel?.day}-${d.id}'), ledger: ledger, due: d, showPay: true, index: i),
+                if (paidShown.isNotEmpty) ...[
+                  SectionHeader('Paid · ${paidShown.length}'),
+                  for (final (i, d) in paidShown.indexed)
+                    DueTile(key: ValueKey('paid-${sel?.day}-${d.id}'), ledger: ledger, due: d, index: i),
+                ],
               ],
             ),
           );
@@ -224,12 +236,16 @@ class _MonthGrid extends StatelessWidget {
     final isToday = day == today;
     Color? color;
     String? amount;
+    var allPaid = false;
     if (dues.isNotEmpty) {
       final statuses = dues.map(ledger.statusOf).toSet();
-      final allPaid = statuses.every((s) => s == DueStatus.paid);
+      allPaid = statuses.every((s) => s == DueStatus.paid);
       color = statuses.contains(DueStatus.overdue) ? c.error : (allPaid ? Colors.green.shade600 : c.primary);
-      final sum = dues.fold(0.0, (s, d) => s + (allPaid ? d.amount : ledger.remainingFor(d)));
-      amount = sum >= 100000
+      // Only what's still to pay; a fully paid day just gets a tick.
+      final sum = dues.fold(0.0, (s, d) => s + ledger.remainingFor(d));
+      amount = allPaid
+          ? null
+          : sum >= 100000
           ? '${(sum / 100000).toStringAsFixed(1)}L'
           : sum >= 1000
           ? '${(sum / 1000).toStringAsFixed(sum >= 10000 ? 0 : 1)}k'
@@ -265,7 +281,9 @@ class _MonthGrid extends StatelessWidget {
                       fontWeight: dues.isNotEmpty || isToday ? FontWeight.w700 : FontWeight.w400,
                     ),
                   ),
-                  if (amount != null)
+                  if (allPaid)
+                    Icon(Icons.check_rounded, size: 14, color: isSel ? c.onPrimary : color)
+                  else if (amount != null)
                     Text(
                       amount,
                       maxLines: 1,

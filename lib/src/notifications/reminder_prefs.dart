@@ -22,6 +22,23 @@ class ReminderPrefs {
   /// On the 1st, a nudge to see last month's report.
   final bool monthly;
 
+  /// A nudge at your usual gym time, on training days.
+  final bool gym;
+  final int gymMinutes;
+
+  /// Day with no gym nudge (DateTime.monday … DateTime.sunday), or 0 for none.
+  final int restDay;
+
+  /// The evening before your streak would end, a warning.
+  final bool streakAlert;
+
+  /// Sunday evening, your week in the gym.
+  final bool weekly;
+
+  /// A morning note: what's due, today's workout.
+  final bool briefing;
+  final int briefingMinutes;
+
   const ReminderPrefs({
     this.dues = true,
     this.daysBefore = 1,
@@ -29,6 +46,13 @@ class ReminderPrefs {
     this.daily = true,
     this.dailyMinutes = 21 * 60,
     this.monthly = true,
+    this.gym = true,
+    this.gymMinutes = 18 * 60,
+    this.restDay = DateTime.sunday,
+    this.streakAlert = true,
+    this.weekly = true,
+    this.briefing = true,
+    this.briefingMinutes = 8 * 60,
   });
 
   ReminderPrefs copyWith({
@@ -38,6 +62,13 @@ class ReminderPrefs {
     bool? daily,
     int? dailyMinutes,
     bool? monthly,
+    bool? gym,
+    int? gymMinutes,
+    int? restDay,
+    bool? streakAlert,
+    bool? weekly,
+    bool? briefing,
+    int? briefingMinutes,
   }) => ReminderPrefs(
     dues: dues ?? this.dues,
     daysBefore: daysBefore ?? this.daysBefore,
@@ -45,6 +76,13 @@ class ReminderPrefs {
     daily: daily ?? this.daily,
     dailyMinutes: dailyMinutes ?? this.dailyMinutes,
     monthly: monthly ?? this.monthly,
+    gym: gym ?? this.gym,
+    gymMinutes: gymMinutes ?? this.gymMinutes,
+    restDay: restDay ?? this.restDay,
+    streakAlert: streakAlert ?? this.streakAlert,
+    weekly: weekly ?? this.weekly,
+    briefing: briefing ?? this.briefing,
+    briefingMinutes: briefingMinutes ?? this.briefingMinutes,
   );
 
   Map<String, dynamic> toJson() => {
@@ -54,6 +92,13 @@ class ReminderPrefs {
     'daily': daily,
     'dailyMinutes': dailyMinutes,
     'monthly': monthly,
+    'gym': gym,
+    'gymMinutes': gymMinutes,
+    'restDay': restDay,
+    'streakAlert': streakAlert,
+    'weekly': weekly,
+    'briefing': briefing,
+    'briefingMinutes': briefingMinutes,
   };
 
   factory ReminderPrefs.fromJson(Map<String, dynamic> j) => ReminderPrefs(
@@ -63,6 +108,13 @@ class ReminderPrefs {
     daily: j['daily'] as bool? ?? true,
     dailyMinutes: j['dailyMinutes'] as int? ?? 21 * 60,
     monthly: j['monthly'] as bool? ?? true,
+    gym: j['gym'] as bool? ?? true,
+    gymMinutes: j['gymMinutes'] as int? ?? 18 * 60,
+    restDay: j['restDay'] as int? ?? DateTime.sunday,
+    streakAlert: j['streakAlert'] as bool? ?? true,
+    weekly: j['weekly'] as bool? ?? true,
+    briefing: j['briefing'] as bool? ?? true,
+    briefingMinutes: j['briefingMinutes'] as int? ?? 8 * 60,
   );
 }
 

@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+
+import '../router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../notifications/notification_service.dart';
+import '../../sms/sms_store.dart';
 import '../../sheets/google_auth.dart';
 
 const brandA = Color(0xFF0F766E);
@@ -109,10 +112,10 @@ class _SplashScreenState extends ConsumerState<SplashScreen> with SingleTickerPr
     }
     context.go('/');
     // Opened by tapping a reminder: show that payment on top of Home.
-    final launch = NotificationService.instance.launchRoute;
+    final launch = NotificationService.instance.launchRoute ?? await takeLaunchSmsRoute();
     if (launch != null) {
       NotificationService.instance.launchRoute = null;
-      WidgetsBinding.instance.addPostFrameCallback((_) => GoRouter.of(context).push(launch));
+      WidgetsBinding.instance.addPostFrameCallback((_) => openRoute(launch));
     }
   }
 

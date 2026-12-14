@@ -61,7 +61,13 @@ Future<Uint8List> buildReportPdf(MonthSummary s, {String? name}) async {
                 _rs(s.spent),
                 s.prevSpent > 0 ? '${_rs(diff.abs())} ${diff <= 0 ? 'less' : 'more'} than last month' : null,
               ),
-              stat('EMIs paid', _rs(s.emiPaid), '${s.emiCount} ${s.emiCount == 1 ? 'payment' : 'payments'}'),
+              stat(
+                'EMIs paid',
+                _rs(s.emiPaid),
+                s.sheetEmi > 0 && (s.sheetEmi - s.emiPaid).abs() >= 1
+                    ? '${s.emiCount} in DueTrack · ${_rs(s.sheetEmi)} in sheet'
+                    : '${s.emiCount} ${s.emiCount == 1 ? 'payment' : 'payments'}',
+              ),
               stat('Still owed', _rs(s.stillOwed), 'on all loans'),
             ],
           ),

@@ -4,6 +4,8 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
     <!-- Bank SMS: read only when you turn it on, never sent anywhere. -->
     <uses-permission android:name="android.permission.READ_SMS"/>
+    <!-- Bank SMS alerts: notice a new payment the moment it arrives. -->
+    <uses-permission android:name="android.permission.RECEIVE_SMS"/>
     <!-- Add by voice -->
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
     <application
@@ -32,6 +34,15 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
+        <!-- "₹450 paid, tap to add it" when a bank SMS arrives (only if turned on). -->
+        <receiver android:name=".SmsAlertReceiver" android:exported="true"
+            android:permission="android.permission.BROADCAST_SMS">
+            <intent-filter>
+                <action android:name="android.provider.Telephony.SMS_RECEIVED"/>
+            </intent-filter>
+        </receiver>
+        <!-- Actions on notifications ("Spent nothing", replies). -->
+        <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ActionBroadcastReceiver" />
         <!-- Show scheduled reminders, and restore them after a reboot. -->
         <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver" />
         <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver">

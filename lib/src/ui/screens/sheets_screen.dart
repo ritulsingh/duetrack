@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../sheets/google_auth.dart';
 import '../../sheets/sheets_store.dart';
 import '../widgets/common.dart';
+import '../widgets/profile_button.dart';
 import '../widgets/motion.dart';
 import '../widgets/tab_picker.dart';
 import 'sheets.dart';
@@ -24,7 +25,7 @@ class SheetsScreen extends ConsumerWidget {
             icon: const Icon(Icons.add_link_rounded),
             onPressed: () => _connect(context, ref),
           ),
-          const SizedBox(width: 8),
+          const ProfileButton(),
         ],
       ),
       body: RefreshIndicator(

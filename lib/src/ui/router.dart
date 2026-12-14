@@ -5,7 +5,12 @@ import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
 import 'widgets/voice_add.dart';
+import 'screens/ask_screen.dart';
+import 'screens/diary_screen.dart';
 import 'screens/goals_screen.dart';
+import 'screens/wrapped_screen.dart';
+import 'screens/gym_progress_screen.dart';
+import 'screens/gym_screen.dart';
 import 'screens/report_screen.dart';
 import 'screens/sms_screen.dart';
 import 'screens/spending_screen.dart';
@@ -20,6 +25,7 @@ import 'screens/sheet_row_screen.dart';
 import 'screens/sheet_view_screen.dart';
 import 'screens/sheets_screen.dart';
 import 'screens/splash_screen.dart';
+import 'screens/today_screen.dart';
 import 'screens/welcome_screen.dart';
 
 final router = GoRouter(
@@ -35,12 +41,19 @@ final router = GoRouter(
           routes: [GoRoute(path: '/accounts', builder: (_, _) => const AccountsScreen())],
         ),
         StatefulShellBranch(
-          routes: [GoRoute(path: '/sheets', builder: (_, _) => const SheetsScreen())],
+          routes: [GoRoute(path: '/gym', builder: (_, _) => const GymScreen())],
         ),
         StatefulShellBranch(
-          routes: [GoRoute(path: '/settings', builder: (_, _) => const SettingsScreen())],
+          routes: [GoRoute(path: '/sheets', builder: (_, _) => const SheetsScreen())],
         ),
       ],
+    ),
+    GoRoute(path: '/settings', builder: (_, _) => const SettingsScreen()),
+    GoRoute(path: '/days', builder: (_, _) => const TimelineScreen()),
+    GoRoute(path: '/ask', builder: (_, _) => const AskScreen()),
+    GoRoute(
+      path: '/wrapped',
+      builder: (_, s) => WrappedScreen(year: int.tryParse(s.uri.queryParameters['year'] ?? '') ?? DateTime.now().year),
     ),
     GoRoute(path: '/calendar', builder: (_, _) => const CalendarScreen()),
     GoRoute(path: '/spending', builder: (_, _) => const SpendingScreen()),
@@ -55,11 +68,27 @@ final router = GoRouter(
           description: q['desc'],
           date: DateTime.tryParse(q['date'] ?? ''),
           via: q['via'],
+          sms: q['smsId'] == null ? null : (id: q['smsId']!, sender: q['smsFrom'] ?? '', body: q['smsBody'] ?? ''),
+          autoSave: q['auto'] == '1',
         );
       },
     ),
+    GoRoute(path: '/today', builder: (_, _) => const TodayScreen()),
     GoRoute(path: '/sms', builder: (_, _) => const SmsScreen()),
     GoRoute(path: '/goals', builder: (_, _) => const GoalsScreen()),
+    GoRoute(path: '/gym/body', builder: (_, _) => const BodyScreen()),
+    GoRoute(
+      path: '/gym/lift',
+      builder: (_, s) => LiftScreen(exercise: s.uri.queryParameters['name'] ?? ''),
+    ),
+    GoRoute(
+      path: '/gym/week',
+      builder: (_, s) => WeekScreen(start: DateTime.tryParse(s.uri.queryParameters['start'] ?? '')),
+    ),
+    GoRoute(
+      path: '/gym/workout/:id',
+      builder: (_, s) => WorkoutScreen(id: s.pathParameters['id']!),
+    ),
     GoRoute(
       path: '/report',
       builder: (_, s) {
@@ -104,8 +133,8 @@ class _Shell extends StatelessWidget {
   static const _items = [
     (Icons.home_outlined, Icons.home_rounded, 'Home'),
     (Icons.account_balance_wallet_outlined, Icons.account_balance_wallet_rounded, 'Loans'),
+    (Icons.fitness_center_outlined, Icons.fitness_center_rounded, 'Gym'),
     (Icons.grid_view_outlined, Icons.grid_view_rounded, 'Sheets'),
-    (Icons.person_outline_rounded, Icons.person_rounded, 'Profile'),
   ];
 
   @override
@@ -131,6 +160,7 @@ Future<void> showAddMenu(BuildContext context) {
   return showModalBottomSheet(
     context: context,
     useRootNavigator: true,
+    isScrollControlled: true,
     builder: (c) {
       final cs = Theme.of(c).colorScheme;
       Widget item(IconData icon, String title, String sub, String route) => ListTile(
@@ -148,12 +178,13 @@ Future<void> showAddMenu(BuildContext context) {
         },
       );
       return SafeArea(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.only(bottom: 12),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               item(Icons.receipt_long_outlined, 'Expense', 'Add to your spending sheet', '/quick-add'),
+              item(Icons.today_outlined, 'Catch up on today', 'Your usual buys in one tap', '/today'),
               ListTile(
                 contentPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 4),
                 leading: CircleAvatar(
@@ -169,6 +200,7 @@ Future<void> showAddMenu(BuildContext context) {
                 },
               ),
               item(Icons.account_balance_outlined, 'Loan or card', 'Track an EMI, card bill or short loan', '/entry'),
+              item(Icons.auto_awesome_rounded, 'Ask DueTrack', 'Questions about your money and workouts', '/ask'),
             ],
           ),
         ),
@@ -177,7 +209,8 @@ Future<void> showAddMenu(BuildContext context) {
   );
 }
 
-/// Floating bar: four labelled tabs with a round + in the middle.
+/// Floating bar: four labelled tabs with a round + after Gym. Profile opens
+/// from the photo at the top right of each tab.
 class _TabBar extends StatelessWidget {
   final int index;
   final ValueChanged<int> onTap;
@@ -268,6 +301,13 @@ class _TabBar extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Opens [route] from outside the app's own buttons (a notification). Tabs
+/// are switched to; anything else opens on top.
+void openRoute(String route) {
+  const tabs = {'/', '/accounts', '/gym', '/sheets'};
+  tabs.contains(route) ? router.go(route) : router.push(route);
 }
 
 /// Listen, then open Add expense filled in with what was said.

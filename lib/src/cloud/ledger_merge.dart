@@ -16,8 +16,16 @@ Ledger mergeLedgers(Ledger preferred, Ledger other) {
     payments: union(preferred.payments, other.payments, (p) => p.id),
     reserve: preferred.reserve != 0 ? preferred.reserve : other.reserve,
     goals: union(preferred.goals, other.goals, (g) => g.id),
+    workouts: union(preferred.workouts, other.workouts, (w) => w.id),
+    body: union(preferred.body, other.body, (b) => b.id),
   );
 }
 
 /// True when the ledger holds anything the user entered.
-bool hasUserData(Ledger l) => l.accounts.isNotEmpty || l.payments.isNotEmpty || l.reserve != 0 || l.goals.isNotEmpty;
+bool hasUserData(Ledger l) =>
+    l.accounts.isNotEmpty ||
+    l.payments.isNotEmpty ||
+    l.reserve != 0 ||
+    l.goals.isNotEmpty ||
+    l.workouts.isNotEmpty ||
+    l.body.isNotEmpty;

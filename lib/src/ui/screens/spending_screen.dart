@@ -144,6 +144,14 @@ class _SpendingScreenState extends ConsumerState<SpendingScreen> {
       ),
       body: st.isLoading && log == null
           ? const SkeletonList(rows: 5, header: false)
+          : log == null && st.hasError
+          ? Center(
+              child: ErrorState(
+                title: "Couldn't load your spending",
+                error: st.error!,
+                onRetry: () => refreshSheets(ref),
+              ),
+            )
           : log == null
           ? const EmptyState(
               icon: Icons.receipt_long_outlined,

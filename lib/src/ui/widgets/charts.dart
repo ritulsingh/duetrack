@@ -10,7 +10,8 @@ import '../theme.dart';
 import 'motion.dart';
 import 'sheet_style.dart';
 
-String _compact(double v) {
+/// Short amounts for tight spaces: ₹5.2L, ₹38k.
+String compactMoney(double v) {
   if (v >= 10000000) return '₹${(v / 10000000).toStringAsFixed(1)}Cr';
   if (v >= 100000) return '₹${(v / 100000).toStringAsFixed(v >= 1000000 ? 0 : 1)}L';
   if (v >= 1000) return '₹${(v / 1000).toStringAsFixed(v >= 10000 ? 0 : 1)}k';
@@ -139,7 +140,7 @@ class _MonthlyOutgoChartState extends State<MonthlyOutgoChart> {
                   borderRadius: BorderRadius.circular(99),
                 ),
                 child: Text(
-                  '↓ ${_compact(totals.first - totals.last)}/mo in a year',
+                  '↓ ${compactMoney(totals.first - totals.last)}/mo in a year',
                   style: const TextStyle(color: Color(0xFF22A06B), fontWeight: FontWeight.w700, fontSize: 12),
                 ),
               ),
@@ -257,7 +258,7 @@ class OwedDonut extends StatelessWidget {
               Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(_compact(total), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 18)),
+                  Text(compactMoney(total), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 18)),
                   Text('owed', style: TextStyle(color: c.onSurfaceVariant, fontSize: 11)),
                 ],
               ),
@@ -449,7 +450,7 @@ class BalanceChart extends StatelessWidget {
                 interval: total / 2,
                 getTitlesWidget: (v, _) => v > total + 1
                     ? const SizedBox.shrink() // the chart's top edge, just above the total
-                    : Text(_compact(v), style: TextStyle(fontSize: 10, color: c.onSurfaceVariant)),
+                    : Text(compactMoney(v), style: TextStyle(fontSize: 10, color: c.onSurfaceVariant)),
               ),
             ),
             bottomTitles: AxisTitles(

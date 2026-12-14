@@ -52,7 +52,14 @@ class _LoanImportTileState extends ConsumerState<LoanImportTile> {
         );
         return;
       }
-      final (where, loans) = found;
+      final (where, all) = found;
+      final store = ref.read(ledgerProvider.notifier);
+      final loans = all.where((l) => !store.isImported(l)).toList();
+      final already = all.length - loans.length;
+      if (loans.isEmpty) {
+        messenger.showSnackBar(SnackBar(content: Text('All ${all.length} loans from $where are already in DueTrack')));
+        return;
+      }
       final active = loans.where((l) => !l.paidOff).toList();
       final done = loans.where((l) => l.paidOff).toList();
       Widget line(ImportedLoan l, String detail) => Padding(
@@ -62,13 +69,17 @@ class _LoanImportTileState extends ConsumerState<LoanImportTile> {
       final ok = await showDialog<bool>(
         context: context,
         builder: (c) => AlertDialog(
-          title: Text('Add ${loans.length} loans?'),
+          title: Text('Add ${loans.length} ${loans.length == 1 ? 'loan' : 'loans'}?'),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('From $where. Loans already in DueTrack are skipped.'),
+                Text(
+                  already == 0
+                      ? 'From $where.'
+                      : 'From $where. $already already in DueTrack ${already == 1 ? 'is' : 'are'} left out.',
+                ),
                 if (active.isNotEmpty) ...[
                   const SizedBox(height: 14),
                   Text('Active (${active.length})', style: Theme.of(c).textTheme.labelLarge),
@@ -95,7 +106,6 @@ class _LoanImportTileState extends ConsumerState<LoanImportTile> {
         ),
       );
       if (ok != true) return;
-      final store = ref.read(ledgerProvider.notifier);
       var added = 0;
       for (final l in loans) {
         if (await store.importLoan(l)) added++;

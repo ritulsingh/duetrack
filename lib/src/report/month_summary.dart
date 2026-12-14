@@ -17,6 +17,10 @@ class MonthSummary {
   final int days; // days with spending
   final double emiPaid;
   final int emiCount;
+
+  /// What the spending log files under an "EMI" category this month. It can
+  /// differ from [emiPaid]: the log may include loans DueTrack doesn't track.
+  final double sheetEmi;
   final double stillOwed;
   final double? budget;
   final double goalsSaved;
@@ -31,6 +35,7 @@ class MonthSummary {
     required this.days,
     required this.emiPaid,
     required this.emiCount,
+    this.sheetEmi = 0,
     required this.stillOwed,
     required this.budget,
     required this.goalsSaved,
@@ -63,7 +68,13 @@ MonthSummary buildMonthSummary(Ledger ledger, SheetTable? t, DateTime month, {do
       }
     }
   }
-  final paid = ledger.payments.where((p) => inMonth(p.paidOn, month)).toList();
+  // A lump sum for what was paid before a loan was added isn't a month's EMI.
+  final before = {
+    for (final d in ledger.dues)
+      if (d.title == 'Paid before DueTrack') d.id,
+  };
+  final paid = ledger.payments.where((p) => inMonth(p.paidOn, month) && !before.contains(p.dueId)).toList();
+  final sheetEmi = cats.entries.where((e) => e.key.trim().toLowerCase() == 'emi').fold(0.0, (s, e) => s + e.value);
   return MonthSummary(
     month: month,
     spent: spent,
@@ -73,6 +84,7 @@ MonthSummary buildMonthSummary(Ledger ledger, SheetTable? t, DateTime month, {do
     days: days.length,
     emiPaid: paid.fold(0.0, (s, p) => s + p.amount),
     emiCount: paid.length,
+    sheetEmi: sheetEmi,
     stillOwed: ledger.totalOutstanding,
     budget: budget,
     goalsSaved: ledger.goals.fold(0.0, (s, g) => s + g.saved),

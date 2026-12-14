@@ -28,6 +28,13 @@ class SmsSettingsNotifier extends Notifier<SmsSettings?> {
     SharedPreferences.getInstance().then((p) async {
       final on = (p.getBool(_onKey) ?? false) && smsSupported && await _granted();
       state = (on: on, since: p.getInt(_sinceKey) ?? 0, handled: (p.getStringList(_doneKey) ?? const []).toSet());
+      // Turned on before instant alerts existed: ask once for the extra
+      // permission they need.
+      const askedKey = 'duetrack.sms.alertsAsked';
+      if (on && !(p.getBool(askedKey) ?? false) && !(await _channel.invokeMethod<bool>('hasAlerts') ?? false)) {
+        await p.setBool(askedKey, true);
+        await _channel.invokeMethod<bool>('requestPermission');
+      }
     });
     return null;
   }
@@ -98,3 +105,44 @@ final smsTxnsProvider = FutureProvider<List<BankTxn>>((ref) async {
   out.sort((a, b) => b.date.compareTo(a.date));
   return out;
 });
+
+/// Add expense, filled in from a bank SMS (from its notification).
+String routeForSms(Map<Object?, Object?> m) {
+  final t = parseBankSms(
+    m['address'] as String? ?? '',
+    m['body'] as String? ?? '',
+    DateTime.fromMillisecondsSinceEpoch((m['date'] as num?)?.toInt() ?? DateTime.now().millisecondsSinceEpoch),
+  );
+  if (t == null) return '/sms';
+  return Uri(
+    path: '/quick-add',
+    queryParameters: {
+      'amount': '${t.amount}',
+      if (t.merchant.isNotEmpty) 'desc': t.merchant,
+      'date': t.date.toIso8601String(),
+      'smsId': t.id,
+      'smsFrom': t.sender,
+      'smsBody': t.body,
+    },
+  ).toString();
+}
+
+/// Opens [open] with the payment whenever a bank SMS alert is tapped while
+/// the app is running.
+void listenForSmsTaps(void Function(String route) open) {
+  if (!smsSupported) return;
+  _channel.setMethodCallHandler((call) async {
+    if (call.method == 'smsTapped' && call.arguments is Map) open(routeForSms(call.arguments as Map));
+  });
+}
+
+/// The bank SMS alert that launched the app, if any.
+Future<String?> takeLaunchSmsRoute() async {
+  if (!smsSupported) return null;
+  try {
+    final m = await _channel.invokeMapMethod<Object?, Object?>('takePendingSms');
+    return m == null ? null : routeForSms(m);
+  } catch (_) {
+    return null;
+  }
+}

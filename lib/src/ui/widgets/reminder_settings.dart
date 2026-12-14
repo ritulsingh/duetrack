@@ -139,7 +139,7 @@ class _ReminderSettingsState extends ConsumerState<ReminderSettings> with Widget
               secondary: const Icon(Icons.edit_note),
               title: const Text('Daily spending reminder'),
               subtitle: Text(
-                hasSheet ? 'A nudge to log today in your sheet' : 'Starts once you connect or create a spending sheet',
+                hasSheet ? 'Reply to it with what you spent, or tap Spent nothing. A second nudge comes 90 minutes later if you forget' : 'Starts once you connect or create a spending sheet',
               ),
               value: prefs.daily,
               onChanged: (v) => _edit((p) => p.copyWith(daily: v)),
@@ -158,9 +158,29 @@ class _ReminderSettingsState extends ConsumerState<ReminderSettings> with Widget
                 },
               ),
             SwitchListTile(
+              secondary: const Icon(Icons.wb_sunny_outlined),
+              title: const Text('Morning briefing'),
+              subtitle: const Text("What's due today and your workout"),
+              value: prefs.briefing,
+              onChanged: (v) => _edit((p) => p.copyWith(briefing: v)),
+            ),
+            if (prefs.briefing)
+              ListTile(
+                leading: const Icon(Icons.alarm_rounded),
+                title: const Text('Send it at'),
+                trailing: Text(
+                  _fmt(prefs.briefingMinutes),
+                  style: TextStyle(color: c.primary, fontWeight: FontWeight.w700),
+                ),
+                onTap: () async {
+                  final m = await _pickTime(prefs.briefingMinutes);
+                  if (m != null) await _edit((p) => p.copyWith(briefingMinutes: m));
+                },
+              ),
+            SwitchListTile(
               secondary: const Icon(Icons.summarize_outlined),
               title: const Text('Monthly report'),
-              subtitle: const Text("On the 1st, last month's summary"),
+              subtitle: const Text("On the 1st, last month's summary. Your year wrapped on 31 December"),
               value: prefs.monthly,
               onChanged: (v) => _edit((p) => p.copyWith(monthly: v)),
             ),

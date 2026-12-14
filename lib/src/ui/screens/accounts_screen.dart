@@ -9,6 +9,7 @@ import '../../data/store.dart';
 import '../theme.dart';
 import '../widgets/charts.dart';
 import '../widgets/common.dart';
+import '../widgets/profile_button.dart';
 import '../widgets/motion.dart';
 import '../widgets/sheet_style.dart';
 import 'sheets.dart';
@@ -37,7 +38,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
             icon: const Icon(Icons.calendar_month_outlined),
             onPressed: () => context.push('/calendar'),
           ),
-          const SizedBox(width: 8),
+          const ProfileButton(),
         ],
       ),
       body: LedgerView(
@@ -266,7 +267,7 @@ class _AccountRow extends StatelessWidget {
               ),
               if (account.type != AccountType.creditCard && dues.length > 1) ...[
                 const SizedBox(height: 10),
-                AnimatedBar(value: paidCount / dues.length, height: 5, color: colorFor(account.name)),
+                AnimatedBar(value: ledger.paidShareFor(account.id), height: 5, color: colorFor(account.name)),
               ],
             ],
           ),
@@ -622,10 +623,10 @@ class _ScheduleRow extends StatelessWidget {
             Expanded(
               child: Text(due.title, style: TextStyle(color: c.onSurfaceVariant, fontSize: 13)),
             ),
-            Text(
-              money(paid ? due.amount : ledger.remainingFor(due)),
-              style: TextStyle(fontWeight: FontWeight.w600, color: paid ? c.onSurfaceVariant : null),
-            ),
+            if (paid)
+              const PaidMark()
+            else
+              Text(money(ledger.remainingFor(due)), style: const TextStyle(fontWeight: FontWeight.w600)),
           ],
         ),
       ),

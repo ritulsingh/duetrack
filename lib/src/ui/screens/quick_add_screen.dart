@@ -9,6 +9,7 @@ import '../../sheets/category_guess.dart';
 import '../../sheets/google_auth.dart';
 import '../../sheets/sheet_table.dart';
 import '../../sheets/spend_log.dart';
+import '../../sms/sms_store.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/motion.dart';
@@ -27,7 +28,22 @@ class QuickAddScreen extends ConsumerStatefulWidget {
 
   /// How it was paid, if known (from a bank SMS), e.g. "HDFC UPI".
   final String? via;
-  const QuickAddScreen({super.key, this.amount, this.description, this.date, this.via});
+
+  /// The bank SMS this came from (tapped from its notification): used to
+  /// pick "Paid via" and to stop suggesting it once saved.
+  final ({String id, String sender, String body})? sms;
+
+  /// Save as soon as the sheet is ready (a reply typed into a reminder).
+  final bool autoSave;
+  const QuickAddScreen({
+    super.key,
+    this.amount,
+    this.description,
+    this.date,
+    this.via,
+    this.sms,
+    this.autoSave = false,
+  });
 
   @override
   ConsumerState<QuickAddScreen> createState() => _QuickAddScreenState();
@@ -92,7 +108,12 @@ class _QuickAddScreenState extends ConsumerState<QuickAddScreen> {
       final extraCols = t.table.choiceColumns;
       final picks = <int, String>{};
       for (final col in extraCols) {
-        final fromSms = widget.via != null && col.choices.contains(widget.via) ? widget.via : null;
+        final sms = widget.sms;
+        final fromSms = widget.via != null && col.choices.contains(widget.via)
+            ? widget.via
+            : sms == null
+            ? null
+            : choiceForSms(col.choices, sms.sender, sms.body);
         final remembered = await LastCategoryPref.getFor(col.header);
         final v = fromSms ?? (col.choices.contains(remembered) ? remembered : null);
         if (v != null) picks[col.index] = v;
@@ -109,6 +130,7 @@ class _QuickAddScreenState extends ConsumerState<QuickAddScreen> {
           ..addAll(picks);
       });
       if (_desc.text.isNotEmpty) _onDescription(_desc.text);
+      if (widget.autoSave && (_value ?? 0) > 0) await _save();
     } catch (e) {
       if (mounted) setState(() => _problem = 'Could not open your sheet. ${friendlyError(e)}');
     }
@@ -148,6 +170,7 @@ class _QuickAddScreenState extends ConsumerState<QuickAddScreen> {
         if (pick != null) await LastCategoryPref.setFor(col.header, pick);
       }
       await ref.read(lastLoggedProvider.notifier).markToday();
+      if (widget.sms != null) await ref.read(smsSettingsProvider.notifier).handle([widget.sms!.id]);
       if (_cat != null) await LastCategoryPref.set(_cat!);
       HapticFeedback.mediumImpact();
       if (!mounted) return;

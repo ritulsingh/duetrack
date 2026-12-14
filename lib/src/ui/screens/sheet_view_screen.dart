@@ -599,7 +599,7 @@ class _Entries extends StatelessWidget {
           ),
           if (h.day != null && h.total > 0)
             Text(
-              formatAmount(h.total, symbol),
+              formatAmount(h.total.roundToDouble(), symbol),
               style: TextStyle(color: c.onSurfaceVariant, fontWeight: FontWeight.w600, fontSize: 13),
             ),
         ],

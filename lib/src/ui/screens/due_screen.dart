@@ -45,6 +45,16 @@ class DueScreen extends ConsumerWidget {
             actions: [
               if (account != null)
                 TextButton(onPressed: () => context.push('/account/${account.id}'), child: const Text('View loan')),
+              IconButton(
+                tooltip: 'Edit amount or date',
+                icon: const Icon(Icons.edit_outlined),
+                onPressed: () => showModalBottomSheet(
+                  context: context,
+                  useRootNavigator: true,
+                  isScrollControlled: true,
+                  builder: (_) => _DueEditor(due: due),
+                ),
+              ),
             ],
           ),
           body: ListView(
@@ -235,4 +245,79 @@ class DueScreen extends ConsumerWidget {
     decoration: BoxDecoration(color: Colors.grey.withValues(alpha: .15), borderRadius: BorderRadius.circular(99)),
     child: Text(t, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
   );
+}
+
+/// Bottom sheet to change one EMI's amount or due date, e.g. when the
+/// lender's last EMI is smaller than the rest.
+class _DueEditor extends ConsumerStatefulWidget {
+  final Due due;
+  const _DueEditor({required this.due});
+
+  @override
+  ConsumerState<_DueEditor> createState() => _DueEditorState();
+}
+
+class _DueEditorState extends ConsumerState<_DueEditor> {
+  late final _amount = TextEditingController(
+    text: widget.due.amount == widget.due.amount.roundToDouble()
+        ? widget.due.amount.round().toString()
+        : widget.due.amount.toStringAsFixed(2),
+  );
+  late DateTime _date = widget.due.dueDate;
+
+  @override
+  void dispose() {
+    _amount.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    final v = double.tryParse(_amount.text.replaceAll(',', '').trim());
+    try {
+      await ref.read(ledgerProvider.notifier).updateDue(widget.due.id, amount: v ?? 0, dueDate: _date);
+      if (mounted) Navigator.pop(context);
+    } catch (e) {
+      if (mounted) showError(context, e);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.fromLTRB(24, 0, 24, 16 + MediaQuery.viewInsetsOf(context).bottom),
+      child: SafeArea(
+        top: false,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('Edit ${widget.due.title}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 16),
+            TextField(
+              controller: _amount,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              decoration: const InputDecoration(labelText: 'Amount', prefixText: '₹ '),
+            ),
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(52), alignment: Alignment.centerLeft),
+              icon: const Icon(Icons.calendar_today_outlined),
+              label: Text('Due on ${DateFormat('d MMM y').format(_date)}'),
+              onPressed: () async {
+                final d = await showDatePicker(
+                  context: context,
+                  initialDate: _date,
+                  firstDate: DateTime(2015),
+                  lastDate: DateTime(2100),
+                );
+                if (d != null) setState(() => _date = d);
+              },
+            ),
+            const SizedBox(height: 16),
+            FilledButton(onPressed: _save, child: const Text('Save')),
+          ],
+        ),
+      ),
+    );
+  }
 }

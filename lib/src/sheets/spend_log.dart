@@ -59,6 +59,7 @@ bool hasSpendLog(WidgetRef ref) => ref.read(spendLogProvider).value != null;
 final spendLogProvider = FutureProvider<LogTarget?>((ref) async {
   final sheets = await ref.watch(connectedSheetsProvider.future);
   bool named(TabInfo t) => RegExp('spend|expense|kharch', caseSensitive: false).hasMatch(t.title);
+  Object? failed;
   for (final s in sheets) {
     final info = await ref.watch(spreadsheetInfoProvider(s.id).future);
     final tabs = [...s.visibleTabs(info.tabs)]..sort((a, b) => (named(b) ? 1 : 0) - (named(a) ? 1 : 0));
@@ -66,19 +67,35 @@ final spendLogProvider = FutureProvider<LogTarget?>((ref) async {
       try {
         final table = await ref.watch(sheetTableProvider((id: s.id, tab: tab.title, gid: tab.gid)).future);
         if (isLogTable(table)) return (sheetId: s.id, sheetTitle: info.title, tab: tab, table: table);
-      } catch (_) {}
+      } catch (e) {
+        failed ??= e;
+      }
     }
   }
+  // A tab that wouldn't load may be the log: say so rather than act as if
+  // there's no log at all.
+  if (failed != null) throw failed;
   return null;
 });
 
 /// This month's spending from a log, with last month and the top categories.
-typedef MonthSpend = ({double month, double today, double lastMonth, List<MapEntry<String, double>> top});
+/// [emi] is the part of [month] tagged as EMI or loan payments, which the
+/// loans card already counts.
+typedef MonthSpend = ({
+  double month,
+  double today,
+  double lastMonth,
+  double lastToDate,
+  double emi,
+  List<MapEntry<String, double>> top,
+});
+
+final _emiTag = RegExp(r'\bemi|loan', caseSensitive: false);
 
 MonthSpend monthSpend(SheetTable t, DateTime now) {
   final last = DateTime(now.year, now.month - 1);
   final tag = t.tagColumn;
-  var month = 0.0, today = 0.0, prev = 0.0;
+  var month = 0.0, today = 0.0, prev = 0.0, prevToDate = 0.0, emi = 0.0;
   final byTag = <String, double>{};
   for (final r in t.rows) {
     final d = t.dateOf(r);
@@ -89,12 +106,14 @@ MonthSpend monthSpend(SheetTable t, DateTime now) {
       if (d.day == now.day) today += a;
       final k = tag == null ? '' : r.cell(tag.index).trim();
       if (k.isNotEmpty) byTag[k] = (byTag[k] ?? 0) + a;
+      if (_emiTag.hasMatch(k)) emi += a;
     } else if (d.year == last.year && d.month == last.month) {
       prev += a;
+      if (d.day <= now.day) prevToDate += a;
     }
   }
   final top = byTag.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
-  return (month: month, today: today, lastMonth: prev, top: top);
+  return (month: month, today: today, lastMonth: prev, lastToDate: prevToDate, emi: emi, top: top);
 }
 
 /// The column that says what an expense was ("Description", "Item", …).

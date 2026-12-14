@@ -56,20 +56,21 @@ class LedgerNotifier extends AsyncNotifier<Ledger> {
     required DateTime firstEmiDate,
     double? annualRate,
     double? processingFee,
+    DateTime? now,
   }) async {
+    final today = now ?? DateTime.now();
     final account = Account(
       id: newId(),
       type: AccountType.loan,
       name: name,
       categoryId: categoryId,
-      createdAt: DateTime.now(),
+      createdAt: today,
       principal: principal,
       emi: emi,
       instalments: instalments,
       annualRate: annualRate,
       processingFee: processingFee,
     );
-    final today = DateTime.now();
     final dues = <Due>[];
     final payments = <Payment>[];
     for (var i = 0; i < instalments; i++) {
@@ -97,24 +98,25 @@ class LedgerNotifier extends AsyncNotifier<Ledger> {
     return account.id;
   }
 
-  /// Adds a loan read from a sheet. Returns false when a loan with the same
-  /// name already exists (so importing twice doesn't duplicate).
-  ///
-  /// With a tenure, EMIs paid and next due date, the schedule starts that
-  /// many months before the next due date; EMIs dated before today count as
-  /// paid. Without a tenure, the outstanding balance is split into EMIs from
-  /// the next due date (moved forward to the future if it has passed), and
-  /// "total paid" is kept as one earlier payment.
+  /// The name a loan gets in DueTrack. Paid-off loans carry their start
+  /// date, since lenders repeat (several Slice loans).
+  static String importName(ImportedLoan l) =>
+      !l.paidOff || l.start == null ? l.name : '${l.name} · ${DateFormat('d MMM yyyy', 'en_US').format(l.start!)}';
+
+  /// Whether this loan from the sheet is already in DueTrack: by name for
+  /// active loans, by name and amount for paid-off ones.
+  bool isImported(ImportedLoan l) {
+    final name = importName(l).trim().toLowerCase();
+    return _ledger.accounts.any(
+      (a) => a.name.trim().toLowerCase() == name && (!l.paidOff || (a.principal ?? 0) == l.principal),
+    );
+  }
+
   /// A loan the sheet says is paid off: added with every EMI already paid, so
   /// it shows under "paid off" and counts in what you've paid over time.
-  /// Lenders repeat (several Slice loans), so the start date goes in the name.
   Future<bool> _importPaidOff(ImportedLoan l, DateTime day) async {
-    final name = l.start == null ? l.name : '${l.name} · ${DateFormat('d MMM yyyy', 'en_US').format(l.start!)}';
-    if (_ledger.accounts.any(
-      (a) => a.name.trim().toLowerCase() == name.trim().toLowerCase() && (a.principal ?? 0) == l.principal,
-    )) {
-      return false;
-    }
+    if (isImported(l)) return false;
+    final name = importName(l);
     final count = (l.paid ?? 0) > 0 ? l.paid! : ((l.tenure ?? 0) > 0 ? l.tenure! : 1);
     final total = (l.totalPaid ?? 0) > 0 ? l.totalPaid! : l.emi * count;
     final each = double.parse((total / count).toStringAsFixed(2));
@@ -155,11 +157,19 @@ class LedgerNotifier extends AsyncNotifier<Ledger> {
     return true;
   }
 
+  /// Adds a loan read from a sheet. Returns false when a loan with the same
+  /// name already exists (so importing twice doesn't duplicate).
+  ///
+  /// With a tenure, EMIs paid and next due date, the schedule starts that
+  /// many months before the next due date; EMIs dated before today count as
+  /// paid. Without a tenure, the outstanding balance is split into EMIs from
+  /// the next due date (moved forward to the future if it has passed), and
+  /// "total paid" is kept as one earlier payment.
   Future<bool> importLoan(ImportedLoan l, {DateTime? now}) async {
     final today = now ?? DateTime.now();
     final day = DateTime(today.year, today.month, today.day);
     if (l.paidOff) return _importPaidOff(l, day);
-    if (_ledger.accounts.any((a) => a.name.trim().toLowerCase() == l.name.trim().toLowerCase())) return false;
+    if (isImported(l)) return false;
 
     if (l.tenure != null && l.tenure! > 0 && l.nextDue != null) {
       final first = _addMonths(l.nextDue!, -(l.paid ?? 0));
@@ -171,6 +181,7 @@ class LedgerNotifier extends AsyncNotifier<Ledger> {
         firstEmiDate: first,
         annualRate: l.annualRate,
         processingFee: l.fee,
+        now: today,
       );
       return true;
     }
@@ -351,6 +362,29 @@ class LedgerNotifier extends AsyncNotifier<Ledger> {
     );
   }
 
+  /// Changes one EMI's amount or due date, e.g. a smaller last EMI.
+  Future<void> updateDue(String id, {required double amount, required DateTime dueDate}) {
+    if (amount <= 0) throw StateError('Enter an amount above zero.');
+    return _commit(
+      _ledger.copyWith(
+        dues: [
+          for (final d in _ledger.dues)
+            d.id == id
+                ? Due(
+                    id: d.id,
+                    accountId: d.accountId,
+                    title: d.title,
+                    dueDate: dueDate,
+                    amount: amount,
+                    minimumDue: d.minimumDue,
+                    allowPartial: d.allowPartial,
+                  )
+                : d,
+        ],
+      ),
+    );
+  }
+
   // ---------- savings goals ----------
 
   Future<void> saveGoal(Goal g) => _commit(
@@ -374,6 +408,39 @@ class LedgerNotifier extends AsyncNotifier<Ledger> {
     await saveGoal(next);
     return next;
   }
+
+  // ---------- gym ----------
+
+  /// Starts a workout for a plan day and returns it.
+  Future<Workout> startWorkout(String day, {DateTime? now}) async {
+    final w = Workout(id: newId(), day: day, date: now ?? DateTime.now());
+    await _commit(_ledger.copyWith(workouts: [..._ledger.workouts, w]));
+    return w;
+  }
+
+  Future<void> saveWorkout(Workout w) =>
+      _commit(_ledger.copyWith(workouts: [for (final x in _ledger.workouts) x.id == w.id ? w : x]));
+
+  Future<void> logSet(String workoutId, GymSet set) async {
+    final w = _ledger.workouts.where((x) => x.id == workoutId).firstOrNull;
+    if (w != null) await saveWorkout(w.copyWith(sets: [...w.sets, set]));
+  }
+
+  /// Removes one set, given by its position in the workout.
+  Future<void> removeSet(String workoutId, int index) async {
+    final w = _ledger.workouts.where((x) => x.id == workoutId).firstOrNull;
+    if (w == null || index < 0 || index >= w.sets.length) return;
+    await saveWorkout(w.copyWith(sets: [...w.sets]..removeAt(index)));
+  }
+
+  /// Adds a body check-in, or replaces the one with the same id.
+  Future<void> saveBody(BodyEntry b) =>
+      _commit(_ledger.copyWith(body: [..._ledger.body.where((x) => x.id != b.id), b]));
+
+  Future<void> deleteBody(String id) => _commit(_ledger.copyWith(body: _ledger.body.where((b) => b.id != id).toList()));
+
+  Future<void> deleteWorkout(String id) =>
+      _commit(_ledger.copyWith(workouts: _ledger.workouts.where((w) => w.id != id).toList()));
 
   Future<void> deletePayment(String id) =>
       _commit(_ledger.copyWith(payments: _ledger.payments.where((p) => p.id != id).toList()));

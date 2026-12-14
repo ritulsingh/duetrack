@@ -1,3 +1,4 @@
+import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -7,6 +8,8 @@ import 'package:quick_actions/quick_actions.dart';
 import 'firebase_options.dart';
 import 'src/cloud/cloud_sync.dart';
 import 'src/notifications/notification_service.dart';
+import 'src/sheets/daily_log.dart';
+import 'src/sms/sms_store.dart';
 import 'src/ui/router.dart';
 import 'src/ui/theme.dart';
 import 'src/ui/widgets/app_lock.dart';
@@ -19,15 +22,21 @@ Future<void> main() async {
   } catch (e) {
     debugPrint('Cloud backup unavailable: $e'); // app still works on the phone
   }
+  await _activateAppCheck();
   final notifications = NotificationService.instance;
   try {
     await notifications.init();
   } catch (e) {
     debugPrint('Notifications unavailable: $e');
   }
+  final container = ProviderContainer();
   // Tapping a reminder opens the payment (or sheet) it is about.
-  notifications.onOpen = (route) => router.push(route);
-  runApp(const ProviderScope(child: DueTrackApp()));
+  notifications.onOpen = openRoute;
+  // "Spent nothing" on the evening reminder: count today, stop nudging.
+  notifications.onNoSpend = () => container.read(noSpendDaysProvider.notifier).reload();
+  // Tapping "₹450 paid, tap to add it" (Android bank SMS alert).
+  listenForSmsTaps(openRoute);
+  runApp(UncontrolledProviderScope(container: container, child: const DueTrackApp()));
   // Long-press the app icon → "Add expense".
   try {
     const actions = QuickActions();
@@ -59,5 +68,22 @@ class DueTrackApp extends ConsumerWidget {
       routerConfig: router,
       builder: (context, child) => AppLockGate(child: child ?? const SizedBox()),
     );
+  }
+}
+
+/// Gemini (Ask DueTrack) only answers apps that prove who they are. DueTrack
+/// isn't installed from a store, so it proves it with the private debug token
+/// registered in Firebase, passed in at build time from secrets.json:
+/// `flutter build apk --dart-define-from-file=secrets.json`.
+Future<void> _activateAppCheck() async {
+  const token = String.fromEnvironment('APP_CHECK_DEBUG_TOKEN');
+  if (token.isEmpty || Firebase.apps.isEmpty) return;
+  try {
+    await FirebaseAppCheck.instance.activate(
+      providerAndroid: const AndroidDebugProvider(debugToken: token),
+      providerApple: const AppleDebugProvider(debugToken: token),
+    );
+  } catch (e) {
+    debugPrint('App Check unavailable: $e');
   }
 }

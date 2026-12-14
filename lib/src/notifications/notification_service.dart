@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:ui';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -10,7 +11,12 @@ import 'package:timezone/data/latest_all.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
 import '../data/store.dart';
+import '../diary/diary.dart';
+import '../gym/gym_reminders.dart';
+import '../sheets/daily_log.dart';
 import '../sheets/sheets_store.dart';
+import '../sheets/spend_log.dart';
+import '../sheets/spoken.dart';
 import 'reminder_plan.dart';
 import 'reminder_prefs.dart';
 
@@ -24,6 +30,9 @@ class NotificationService {
 
   /// Called with the route to open when a notification is tapped.
   void Function(String route)? onOpen;
+
+  /// Called when "Spent nothing" was tapped, so the app can refresh.
+  void Function()? onNoSpend;
 
   /// The route of the notification that launched the app, if any.
   String? launchRoute;
@@ -45,7 +54,69 @@ class NotificationService {
     icon: 'ic_notification',
     color: Color(0xFF0F766E),
   );
+  static const _gymChannel = AndroidNotificationDetails(
+    'gym',
+    'Gym reminders',
+    channelDescription: 'Gym time, streak warnings and your weekly summary',
+    importance: Importance.defaultImportance,
+    icon: 'ic_notification',
+    color: Color(0xFF0F766E),
+  );
   static const _ios = DarwinNotificationDetails(presentAlert: true, presentBanner: true, presentSound: true);
+
+  /// The evening "log today's spending" nudge: reply with what you spent,
+  /// or say you spent nothing, right from the notification.
+  static const _dailyLog = NotificationDetails(
+    android: AndroidNotificationDetails(
+      'daily',
+      'Daily log reminder',
+      channelDescription: 'A daily nudge to log your spending',
+      importance: Importance.defaultImportance,
+      icon: 'ic_notification',
+      color: Color(0xFF0F766E),
+      actions: [
+        AndroidNotificationAction(
+          logAction,
+          'Log it',
+          showsUserInterface: true,
+          inputs: [AndroidNotificationActionInput(label: 'e.g. 120 chai')],
+        ),
+        AndroidNotificationAction(noSpendAction, 'Spent nothing'),
+      ],
+    ),
+    iOS: DarwinNotificationDetails(
+      presentAlert: true,
+      presentBanner: true,
+      presentSound: true,
+      categoryIdentifier: _dailyCategory,
+    ),
+  );
+  static const logAction = 'log', noSpendAction = 'none', _dailyCategory = 'daily_log';
+
+  /// Id of the late "still nothing logged" nudge on [d]'s date. Unique
+  /// within the two weeks that are planned at a time.
+  static int lateId(DateTime d) => 1000 + d.day;
+
+  /// Where to go for a tapped notification: a reply like "120 chai" opens
+  /// Add expense filled in (and saves it); otherwise the notification's page.
+  static String? routeFor(NotificationResponse r) {
+    if (r.actionId == logAction) {
+      final text = r.input?.trim() ?? '';
+      if (text.isEmpty) return '/today';
+      final s = parseSpoken(text);
+      return Uri(
+        path: '/quick-add',
+        queryParameters: {
+          if (s.amount != null) 'amount': '${s.amount}',
+          if (s.description.isNotEmpty) 'desc': s.description,
+          if (s.date != null) 'date': s.date!.toIso8601String(),
+          if (s.amount != null) 'auto': '1',
+        },
+      ).toString();
+    }
+    final p = r.payload;
+    return p == null || p.isEmpty ? null : p;
+  }
 
   Future<void> init() async {
     if (_ready || kIsWeb || !(Platform.isAndroid || Platform.isIOS)) return;
@@ -57,22 +128,46 @@ class NotificationService {
       tz.setLocalLocation(tz.getLocation('Asia/Kolkata'));
     }
     await _plugin.initialize(
-      settings: const InitializationSettings(
-        android: AndroidInitializationSettings('ic_notification'),
+      settings: InitializationSettings(
+        android: const AndroidInitializationSettings('ic_notification'),
         // Permission is asked for from Settings, not on first launch.
         iOS: DarwinInitializationSettings(
           requestAlertPermission: false,
           requestBadgePermission: false,
           requestSoundPermission: false,
+          notificationCategories: [
+            DarwinNotificationCategory(
+              _dailyCategory,
+              actions: [
+                DarwinNotificationAction.text(
+                  logAction,
+                  'Log it',
+                  buttonTitle: 'Add',
+                  placeholder: 'e.g. 120 chai',
+                  options: {DarwinNotificationActionOption.foreground},
+                ),
+                DarwinNotificationAction.plain(noSpendAction, 'Spent nothing'),
+              ],
+            ),
+          ],
         ),
       ),
-      onDidReceiveNotificationResponse: (r) {
-        final route = r.payload;
-        if (route != null && route.isNotEmpty) onOpen?.call(route);
+      onDidReceiveNotificationResponse: (r) async {
+        if (r.actionId == noSpendAction) {
+          await saveNoSpendDay(DateTime.now());
+          onNoSpend?.call();
+          return;
+        }
+        final route = routeFor(r);
+        if (route != null) onOpen?.call(route);
       },
+      onDidReceiveBackgroundNotificationResponse: notificationBackground,
     );
     final launch = await _plugin.getNotificationAppLaunchDetails();
-    if (launch?.didNotificationLaunchApp ?? false) launchRoute = launch!.notificationResponse?.payload;
+    final r = launch?.notificationResponse;
+    if ((launch?.didNotificationLaunchApp ?? false) && r != null && r.actionId != noSpendAction) {
+      launchRoute = routeFor(r);
+    }
     _ready = true;
   }
 
@@ -106,7 +201,11 @@ class NotificationService {
     String? dailyRoute,
     String? dailySheet,
     bool loggedToday = false,
+    int streak = 0,
     bool monthlyReport = false,
+    List<PlannedReminder> gym = const [],
+    List<PlannedReminder> briefings = const [],
+    DateTime? wrappedAt,
   }) async {
     await init();
     if (!_ready) return 0;
@@ -125,25 +224,43 @@ class NotificationService {
     }
     var daily = 0;
     if (dailyMinutes != null) {
-      // One nudge a day for the next two weeks (re-planned every time the app
-      // opens), skipping today once something has been logged.
+      // Two nudges a day for the next two weeks (re-planned every time the
+      // app opens and whenever something is logged): at the chosen time, and
+      // a last one 90 minutes later. Today's are skipped once it's logged.
       final now = tz.TZDateTime.now(tz.local);
+      final lateMinutes = (dailyMinutes + 90).clamp(0, 23 * 60 + 30);
       for (var day = 0; day < 14; day++) {
-        final at = tz.TZDateTime(tz.local, now.year, now.month, now.day + day, dailyMinutes ~/ 60, dailyMinutes % 60);
-        if (!at.isAfter(now)) continue;
         if (day == 0 && loggedToday) continue;
-        await _plugin.zonedSchedule(
-          id: 2 + day,
-          scheduledDate: at,
-          notificationDetails: const NotificationDetails(android: _dailyChannel, iOS: _ios),
-          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-          title: "Log today's spending",
-          body: dailySheet == null
-              ? "You haven't logged anything today. Tap to add it."
-              : "Nothing added to $dailySheet today yet. Tap to add it.",
-          payload: dailyRoute ?? '/sheets',
-        );
-        daily++;
+        final at = tz.TZDateTime(tz.local, now.year, now.month, now.day + day, dailyMinutes ~/ 60, dailyMinutes % 60);
+        final late = tz.TZDateTime(tz.local, at.year, at.month, at.day, lateMinutes ~/ 60, lateMinutes % 60);
+        // The streak is only known for today; later days get the plain text.
+        final keep = day == 0 && streak >= 2;
+        if (at.isAfter(now)) {
+          await _plugin.zonedSchedule(
+            id: 2 + day,
+            scheduledDate: at,
+            notificationDetails: _dailyLog,
+            androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+            title: keep ? "Keep your $streak-day streak 🔥" : "What did you spend today?",
+            body: "Reply with what you spent, like \"120 chai\", or tap Spent nothing.",
+            payload: dailyRoute ?? '/sheets',
+          );
+          daily++;
+        }
+        if (late.isAfter(now) && late.isAfter(at)) {
+          await _plugin.zonedSchedule(
+            id: lateId(late),
+            scheduledDate: late,
+            notificationDetails: _dailyLog,
+            androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+            title: keep ? 'Your $streak-day streak ends tonight' : 'Still nothing logged today',
+            body: dailySheet == null
+                ? 'Takes 10 seconds: reply with what you spent, or tap Spent nothing.'
+                : 'Add today to $dailySheet: reply with what you spent, or tap Spent nothing.',
+            payload: dailyRoute ?? '/sheets',
+          );
+          daily++;
+        }
       }
     }
     if (monthlyReport) {
@@ -153,7 +270,7 @@ class NotificationService {
       final ended = DateTime(at.year, at.month - 1);
       final name = DateFormat('MMMM').format(ended);
       await _plugin.zonedSchedule(
-        id: 3,
+        id: 20,
         scheduledDate: at,
         notificationDetails: const NotificationDetails(android: _dailyChannel, iOS: _ios),
         androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
@@ -163,7 +280,43 @@ class NotificationService {
       );
       daily++;
     }
-    return dues.length + daily;
+    var gymId = 40;
+    for (final r in gym) {
+      await _plugin.zonedSchedule(
+        id: gymId++,
+        scheduledDate: tz.TZDateTime.from(r.at, tz.local),
+        notificationDetails: const NotificationDetails(android: _gymChannel, iOS: _ios),
+        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        title: r.title,
+        body: r.body,
+        payload: r.payload,
+      );
+    }
+    // Morning briefings: ids 30–36.
+    var briefId = 30;
+    for (final r in briefings.take(7)) {
+      await _plugin.zonedSchedule(
+        id: briefId++,
+        scheduledDate: tz.TZDateTime.from(r.at, tz.local),
+        notificationDetails: const NotificationDetails(android: _dailyChannel, iOS: _ios),
+        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        title: r.title,
+        body: r.body,
+        payload: r.payload,
+      );
+    }
+    if (wrappedAt != null) {
+      await _plugin.zonedSchedule(
+        id: 21,
+        scheduledDate: tz.TZDateTime.from(wrappedAt, tz.local),
+        notificationDetails: const NotificationDetails(android: _dailyChannel, iOS: _ios),
+        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        title: 'Your ${wrappedAt.year} wrapped is ready 🎁',
+        body: 'Money, loans, gym: your year in a few cards. Tap to see it and share it.',
+        payload: '/wrapped?year=${wrappedAt.year}',
+      );
+    }
+    return dues.length + daily + gym.length + briefings.length;
   }
 
   /// Shows a notification right away (only if notifications are allowed).
@@ -203,7 +356,13 @@ final reminderSyncProvider = FutureProvider<int>((ref) async {
   final prefs = await ref.watch(reminderPrefsProvider.future);
   final sheets = await ref.watch(connectedSheetsProvider.future);
   final logged = ref.watch(lastLoggedProvider);
+  final noSpend = ref.watch(noSpendDaysProvider);
   final n = DateTime.now();
+  // Days with an entry in the sheet count too (added there by hand, say).
+  final log = sheets.isEmpty ? null : await ref.watch(spendLogProvider.future).catchError((_) => null);
+  final days = log == null ? <String>{} : loggedDays(log.table);
+  if (logged != null) days.add(dayKey(logged));
+  final today = dayKey(n);
   final svc = NotificationService.instance;
   if (!await svc.enabled()) return 0;
   final plan = planDueReminders(ledger, prefs, DateTime.now());
@@ -211,9 +370,29 @@ final reminderSyncProvider = FutureProvider<int>((ref) async {
   return svc.schedule(
     plan,
     dailyMinutes: prefs.daily && sheets.isNotEmpty ? prefs.dailyMinutes : null,
-    dailyRoute: sheet == null ? '/sheets' : '/quick-add',
+    dailyRoute: sheet == null ? '/sheets' : '/today',
     dailySheet: sheet?.title,
-    loggedToday: logged == DateTime(n.year, n.month, n.day),
+    loggedToday: days.contains(today) || noSpend.contains(today),
+    streak: logStreak(days, noSpend, n),
     monthlyReport: prefs.monthly,
+    gym: planGymReminders(ledger, prefs, n),
+    briefings: planBriefings(ledger, prefs, n),
+    // 31 December, 10 AM: the year in review.
+    wrappedAt: prefs.monthly && DateTime(n.year, 12, 31, 10).isAfter(n) ? DateTime(n.year, 12, 31, 10) : null,
   );
 });
+
+/// "Spent nothing" tapped while the app wasn't open: remember the day and
+/// drop tonight's last nudge. Runs in its own isolate.
+@pragma('vm:entry-point')
+Future<void> notificationBackground(NotificationResponse r) async {
+  if (r.actionId != NotificationService.noSpendAction) return;
+  DartPluginRegistrant.ensureInitialized();
+  final now = DateTime.now();
+  await saveNoSpendDay(now);
+  try {
+    await FlutterLocalNotificationsPlugin().cancel(id: NotificationService.lateId(now));
+  } catch (_) {
+    // It's re-planned the next time the app opens anyway.
+  }
+}

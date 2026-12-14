@@ -237,6 +237,108 @@ class Goal {
   );
 }
 
+/// One logged set at the gym: what was lifted, how heavy, how many times.
+class GymSet {
+  final String exercise;
+  final double kg;
+  final int reps;
+
+  const GymSet({required this.exercise, required this.kg, required this.reps});
+
+  double get volume => kg * reps;
+
+  Map<String, dynamic> toJson() => {'exercise': exercise, 'kg': kg, 'reps': reps};
+
+  factory GymSet.fromJson(Map<String, dynamic> j) =>
+      GymSet(exercise: j['exercise'] as String, kg: (j['kg'] as num).toDouble(), reps: (j['reps'] as num).toInt());
+}
+
+/// One gym session: which day of the plan, and every set logged in it.
+/// Saved after each set, so closing the app mid-workout loses nothing.
+class Workout {
+  final String id;
+  final String day;
+  final DateTime date;
+  final List<GymSet> sets;
+  final DateTime? finishedAt;
+
+  const Workout({required this.id, required this.day, required this.date, this.sets = const [], this.finishedAt});
+
+  bool get finished => finishedAt != null;
+  double get volume => sets.fold(0.0, (s, x) => s + x.volume);
+  List<GymSet> setsFor(String exercise) => sets.where((x) => x.exercise == exercise).toList();
+
+  Workout copyWith({List<GymSet>? sets, DateTime? date, DateTime? finishedAt, bool clearFinished = false}) => Workout(
+    id: id,
+    day: day,
+    date: date ?? this.date,
+    sets: sets ?? this.sets,
+    finishedAt: clearFinished ? null : (finishedAt ?? this.finishedAt),
+  );
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'day': day,
+    'date': date.toIso8601String(),
+    'sets': sets.map((e) => e.toJson()).toList(),
+    'finishedAt': finishedAt?.toIso8601String(),
+  };
+
+  factory Workout.fromJson(Map<String, dynamic> j) => Workout(
+    id: j['id'] as String,
+    day: j['day'] as String,
+    date: DateTime.parse(j['date'] as String),
+    sets: ((j['sets'] as List?) ?? const []).map((e) => GymSet.fromJson(Map<String, dynamic>.from(e as Map))).toList(),
+    finishedAt: j['finishedAt'] == null ? null : DateTime.parse(j['finishedAt'] as String),
+  );
+}
+
+/// One body check-in: weight and tape measurements, any of which can be
+/// left out.
+class BodyEntry {
+  final String id;
+  final DateTime date;
+  final double? weight;
+  final double? waist;
+  final double? chest;
+  final double? arm;
+  final double? thigh;
+
+  const BodyEntry({required this.id, required this.date, this.weight, this.waist, this.chest, this.arm, this.thigh});
+
+  double? value(String metric) => switch (metric) {
+    'weight' => weight,
+    'waist' => waist,
+    'chest' => chest,
+    'arm' => arm,
+    'thigh' => thigh,
+    _ => null,
+  };
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'date': date.toIso8601String(),
+    if (weight != null) 'weight': weight,
+    if (waist != null) 'waist': waist,
+    if (chest != null) 'chest': chest,
+    if (arm != null) 'arm': arm,
+    if (thigh != null) 'thigh': thigh,
+  };
+
+  factory BodyEntry.fromJson(Map<String, dynamic> j) {
+    double? n(String k) => (j[k] as num?)?.toDouble();
+    return BodyEntry(
+      id: j['id'] as String,
+      date: DateTime.parse(j['date'] as String),
+      weight: n('weight'),
+      waist: n('waist'),
+      chest: n('chest'),
+      arm: n('arm'),
+      thigh: n('thigh'),
+    );
+  }
+}
+
 /// Everything the app stores, as one immutable snapshot.
 class Ledger {
   final List<Category> categories;
@@ -245,6 +347,8 @@ class Ledger {
   final List<Payment> payments;
   final double reserve;
   final List<Goal> goals;
+  final List<Workout> workouts;
+  final List<BodyEntry> body;
 
   const Ledger({
     this.categories = const [],
@@ -253,6 +357,8 @@ class Ledger {
     this.payments = const [],
     this.reserve = 0,
     this.goals = const [],
+    this.workouts = const [],
+    this.body = const [],
   });
 
   Ledger copyWith({
@@ -262,6 +368,8 @@ class Ledger {
     List<Payment>? payments,
     double? reserve,
     List<Goal>? goals,
+    List<Workout>? workouts,
+    List<BodyEntry>? body,
   }) => Ledger(
     categories: categories ?? this.categories,
     accounts: accounts ?? this.accounts,
@@ -269,6 +377,8 @@ class Ledger {
     payments: payments ?? this.payments,
     reserve: reserve ?? this.reserve,
     goals: goals ?? this.goals,
+    workouts: workouts ?? this.workouts,
+    body: body ?? this.body,
   );
 
   Map<String, dynamic> toJson() => {
@@ -279,6 +389,8 @@ class Ledger {
     'payments': payments.map((e) => e.toJson()).toList(),
     'reserve': reserve,
     'goals': goals.map((e) => e.toJson()).toList(),
+    'workouts': workouts.map((e) => e.toJson()).toList(),
+    'body': body.map((e) => e.toJson()).toList(),
   };
 
   factory Ledger.fromJson(Map<String, dynamic> j) {
@@ -291,6 +403,8 @@ class Ledger {
       payments: list('payments', Payment.fromJson),
       reserve: (j['reserve'] as num?)?.toDouble() ?? 0,
       goals: list('goals', Goal.fromJson),
+      workouts: list('workouts', Workout.fromJson),
+      body: list('body', BodyEntry.fromJson),
     );
   }
 
@@ -326,6 +440,17 @@ class Ledger {
   List<Due> get openDues => dues.where((d) => !isPaid(d)).toList()..sort((a, b) => a.dueDate.compareTo(b.dueDate));
 
   double outstandingFor(String accountId) => duesFor(accountId).fold(0.0, (s, d) => s + remainingFor(d));
+
+  /// What was paid on a loan before it was added to DueTrack.
+  double paidBeforeFor(String accountId) =>
+      duesFor(accountId).where((d) => d.title == 'Paid before DueTrack').fold(0.0, (s, d) => s + paidFor(d.id));
+
+  /// Share of a loan paid so far, by amount, counting what was paid before
+  /// DueTrack, so an old loan doesn't look untouched.
+  double paidShareFor(String accountId) {
+    final total = duesFor(accountId).fold(0.0, (s, d) => s + d.amount);
+    return total <= 0 ? 0 : (1 - outstandingFor(accountId) / total).clamp(0.0, 1.0);
+  }
 
   double get totalOutstanding => openDues.fold(0.0, (s, d) => s + remainingFor(d));
 

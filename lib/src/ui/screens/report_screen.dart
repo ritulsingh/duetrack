@@ -168,13 +168,31 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
                   Icons.check_circle_outline_rounded,
                   'EMIs paid',
                   money(s.emiPaid),
-                  '${s.emiCount} ${s.emiCount == 1 ? 'payment' : 'payments'}',
+                  '${s.emiCount} ${s.emiCount == 1 ? 'payment' : 'payments'} in DueTrack',
                 ),
                 const SizedBox(width: 10),
                 stat(Icons.account_balance_outlined, 'Still owed', money(s.stillOwed), 'on all loans, today'),
               ],
             ),
           ),
+          if (s.sheetEmi > 0 && (s.sheetEmi - s.emiPaid).abs() >= 1)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(4, 10, 4, 0),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(Icons.info_outline_rounded, size: 16, color: c.onSurfaceVariant),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Your sheet has ${money(s.sheetEmi)} under EMI this month. '
+                      'DueTrack only counts EMIs of the loans it tracks and marks paid.',
+                      style: TextStyle(color: c.onSurfaceVariant, fontSize: 12.5, height: 1.35),
+                    ),
+                  ),
+                ],
+              ),
+            ),
           if (s.budget != null || s.goalsTarget > 0) ...[
             const SizedBox(height: 10),
             FadeSlideIn(
