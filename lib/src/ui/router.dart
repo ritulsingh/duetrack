@@ -27,6 +27,8 @@ import 'screens/sheets_screen.dart';
 import 'screens/splash_screen.dart';
 import 'screens/today_screen.dart';
 import 'screens/welcome_screen.dart';
+import 'screens/people_screen.dart';
+import 'screens/week_screen.dart';
 
 final router = GoRouter(
   initialLocation: '/splash',
@@ -74,6 +76,9 @@ final router = GoRouter(
       },
     ),
     GoRoute(path: '/today', builder: (_, _) => const TodayScreen()),
+    GoRoute(path: '/week', builder: (_, _) => const WeekReviewScreen()),
+    GoRoute(path: '/people', builder: (_, _) => const PeopleScreen()),
+    GoRoute(path: '/subscriptions', builder: (_, _) => const SubscriptionsScreen()),
     GoRoute(path: '/sms', builder: (_, _) => const SmsScreen()),
     GoRoute(path: '/goals', builder: (_, _) => const GoalsScreen()),
     GoRoute(path: '/gym/body', builder: (_, _) => const BodyScreen()),

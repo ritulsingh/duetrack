@@ -35,6 +35,14 @@
             </intent-filter>
         </activity>
         <!-- "₹450 paid, tap to add it" when a bank SMS arrives (only if turned on). -->
+        <receiver android:name=".DueTrackWidget" android:exported="false"
+            android:label="DueTrack">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider"
+                android:resource="@xml/duetrack_widget_info" />
+        </receiver>
         <receiver android:name=".SmsAlertReceiver" android:exported="true"
             android:permission="android.permission.BROADCAST_SMS">
             <intent-filter>

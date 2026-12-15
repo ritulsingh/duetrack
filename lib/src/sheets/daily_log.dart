@@ -96,13 +96,18 @@ List<UsualItem> usualItems(SheetTable t, DateTime now, {int days = 60, int max =
 }
 
 /// Today's expenses in the log, as (what, amount).
-List<({String desc, double amount})> todaysEntries(SheetTable t, DateTime now) {
+List<({String desc, double amount, String category})> todaysEntries(SheetTable t, DateTime now) {
   final descCol = whatColumn(t);
+  final tag = t.tagColumn;
   final today = dayKey(now);
   return [
     for (final r in t.rows)
       if (t.dateOf(r) case final d? when dayKey(d) == today && t.amountOf(r) != null)
-        (desc: descCol == null ? '' : r.cell(descCol.index).trim(), amount: t.amountOf(r)!),
+        (
+          desc: descCol == null ? '' : r.cell(descCol.index).trim(),
+          amount: t.amountOf(r)!,
+          category: tag == null ? '' : r.cell(tag.index).trim(),
+        ),
   ];
 }
 

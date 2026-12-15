@@ -11,6 +11,7 @@ import '../../sheets/sheets_store.dart';
 import '../../sheets/spend_log.dart';
 import '../theme.dart';
 import '../widgets/cashflow_card.dart';
+import 'people_screen.dart';
 import '../widgets/charts.dart';
 import '../widgets/common.dart';
 import '../widgets/motion.dart';
@@ -71,6 +72,8 @@ class HomeScreen extends ConsumerWidget {
             'spending' => const Column(children: [_ReportReady(), TodayHomeCard(), SmsHomeCard(), _Spending()]),
             'cashflow' => CashFlowCard(ledger: ledger),
             'goals' => GoalsHomeSection(ledger: ledger),
+            'people' => const PeopleHomeCard(),
+            'subs' => const SubsHomeCard(),
             'gym' => GymHomeSection(ledger: ledger),
             'briefing' => FadeSlideIn(
               index: i,
@@ -220,10 +223,12 @@ class _Hero extends StatelessWidget {
                     ],
                   ),
                 ),
+                const SizedBox(width: 10),
                 Text(
                   money(ledger.remainingFor(next)),
                   style: const TextStyle(color: fg, fontWeight: FontWeight.w800, fontFeatures: tabular),
                 ),
+                const SizedBox(width: 2),
                 const Icon(Icons.chevron_right_rounded, color: fg),
               ],
             ),
@@ -268,9 +273,7 @@ class _Hero extends StatelessWidget {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      total == 0
-                          ? 'Nothing due this month'
-                          : '$paidCount of ${monthDues.length} EMIs paid',
+                      total == 0 ? 'Nothing due this month' : '$paidCount of ${monthDues.length} EMIs paid',
                       style: TextStyle(color: soft, fontSize: 13),
                     ),
                   ],
@@ -505,7 +508,6 @@ class _Spending extends ConsumerWidget {
                                 '${(change.abs() * 100).round()}% ${up ? 'more' : 'less'} than ${DateFormat('MMM').format(DateTime(now.year, now.month - 1))} so far',
                             color: up ? c.error : const Color(0xFF22A06B),
                           ),
-                        if (s.today > 0) _Pill(icon: Icons.today_rounded, text: '${money(s.today)} today', color: c.primary),
                       ],
                     ),
                     if (s.emi > 0) ...[
@@ -592,10 +594,7 @@ class _Spending extends ConsumerWidget {
                     ],
                     if (updated.isNotEmpty) ...[
                       const SizedBox(height: 10),
-                      Text(
-                        updated,
-                        style: TextStyle(color: c.onSurfaceVariant.withValues(alpha: .7), fontSize: 11),
-                      ),
+                      Text(updated, style: TextStyle(color: c.onSurfaceVariant.withValues(alpha: .7), fontSize: 11)),
                     ],
                   ],
                 ),
@@ -624,7 +623,10 @@ class _Pill extends StatelessWidget {
       children: [
         Icon(icon, size: 14, color: color),
         const SizedBox(width: 4),
-        Text(text, style: TextStyle(color: color, fontSize: 12, fontWeight: FontWeight.w600)),
+        Text(
+          text,
+          style: TextStyle(color: color, fontSize: 12, fontWeight: FontWeight.w600),
+        ),
       ],
     ),
   );
@@ -697,4 +699,3 @@ class _ReportReady extends ConsumerWidget {
     );
   }
 }
-

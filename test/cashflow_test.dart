@@ -2,10 +2,33 @@ import 'package:duetrack/src/data/models.dart';
 import 'package:duetrack/src/diary/diary.dart';
 import 'package:duetrack/src/sheets/cashflow.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 SpendEntry e(DateTime d, String cat, double amount) => (date: d, what: cat, category: cat, amount: amount);
 
 void main() {
+  test('salary and money received round-trip for cloud sync', () async {
+    SharedPreferences.setMockInitialValues({});
+    expect(CashflowStore.hasData(await CashflowStore.read()), isFalse);
+    final data = {
+      'salary': {'amount': 90000.0, 'payday': 25},
+      'received': [
+        {'id': '1', 'amount': 5000, 'from': 'Mom', 'date': '2026-12-05T00:00:00.000'},
+      ],
+    };
+    await CashflowStore.write(data, 42);
+    final back = await CashflowStore.read();
+    expect(back['salary'], {'amount': 90000.0, 'payday': 25});
+    expect((back['received'] as List).single['from'], 'Mom');
+    expect(await CashflowStore.stamp(), 42);
+
+    int? pushed;
+    CashflowStore.onLocalChange = (_, s) => pushed = s;
+    await CashflowStore.changed();
+    CashflowStore.onLocalChange = null;
+    expect(pushed, greaterThan(42));
+  });
+
   test('pay cycle runs from the last payday to the next', () {
     expect(payCycle(1, DateTime(2026, 12, 14)), (start: DateTime(2026, 12, 1), end: DateTime(2027, 1, 1)));
     // Before this month's payday: the cycle started last month.
@@ -57,5 +80,21 @@ void main() {
     );
     expect(g.received, 7000);
     expect(g.free, f.free + 7000);
+
+    // Safe to spend: this morning's free money split over the 18 days left.
+    final h = cashFlow(
+      (amount: 60000, payday: 1),
+      ledger,
+      [...spends, e(DateTime(2026, 12, 14, 13), 'Food', 600)],
+      DateTime(2026, 12, 14, 20),
+    );
+    final s = safeToday(h);
+    expect(h.spentToday, 600);
+    expect(s.days, 18);
+    expect(s.daily, closeTo((h.free + 600) / 18, .01));
+    expect(s.left, closeTo(s.daily - 600, .01));
+    // Tomorrow gets the rest split over 17 days; after payday, nothing.
+    expect(safeOn(h, DateTime(2026, 12, 15), DateTime(2026, 12, 14, 20)), closeTo(h.free / 17, .01));
+    expect(safeOn(h, DateTime(2027, 1, 2), DateTime(2026, 12, 14, 20)), 0);
   });
 }

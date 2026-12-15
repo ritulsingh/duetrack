@@ -33,7 +33,11 @@ class MainActivity : FlutterFragmentActivity() {
 
     private fun smsFrom(i: Intent?): Map<String, Any>? {
         if (i?.action != SMS_ACTION) return null
+        // "Save as Food" doesn't close the notification by itself.
+        val nid = i.getIntExtra("nid", 0)
+        if (nid != 0) androidx.core.app.NotificationManagerCompat.from(this).cancel(nid)
         return mapOf(
+            "save" to i.getBooleanExtra("save", false),
             "address" to (i.getStringExtra("address") ?: ""),
             "body" to (i.getStringExtra("body") ?: ""),
             "date" to i.getLongExtra("date", System.currentTimeMillis()),

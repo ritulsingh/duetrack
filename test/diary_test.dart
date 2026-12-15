@@ -73,6 +73,11 @@ void main() {
     final money = lines.firstWhere((l) => l.kind == BriefKind.money);
     expect(money.text, contains('₹12,300 yesterday'));
     expect(money.text, contains('62%'));
+
+    // An EMI paid yesterday is not everyday spending.
+    final withEmi = [...spends, e(DateTime(2026, 12, 7), 'Navi EMI', 'EMI', 7311)];
+    final m2 = morningBriefing(ledger, withEmi, now: now).firstWhere((l) => l.kind == BriefKind.money);
+    expect(m2.text, contains('₹12,300 yesterday'));
     expect(lines.any((l) => l.kind == BriefKind.body), isTrue); // last weigh-in 8 days ago
 
     final rest = morningBriefing(ledger, null, now: now, restDay: DateTime.tuesday);

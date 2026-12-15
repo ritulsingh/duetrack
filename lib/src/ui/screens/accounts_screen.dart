@@ -267,7 +267,11 @@ class _AccountRow extends StatelessWidget {
               ),
               if (account.type != AccountType.creditCard && dues.length > 1) ...[
                 const SizedBox(height: 10),
-                AnimatedBar(value: ledger.paidShareFor(account.id), height: 5, color: colorFor(account.name)),
+                AnimatedBar(
+                  value: ledger.paidShareFor(account.id),
+                  height: 5,
+                  color: lenderColors(ledger)[account.id] ?? colorFor(account.name),
+                ),
               ],
             ],
           ),

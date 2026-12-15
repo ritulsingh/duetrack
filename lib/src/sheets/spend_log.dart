@@ -92,6 +92,10 @@ typedef MonthSpend = ({
 
 final _emiTag = RegExp(r'\bemi|loan', caseSensitive: false);
 
+/// True for categories that are EMI or loan payments rather than everyday
+/// spending (those are counted from the loans instead).
+bool isEmiCategory(String category) => _emiTag.hasMatch(category);
+
 MonthSpend monthSpend(SheetTable t, DateTime now) {
   final last = DateTime(now.year, now.month - 1);
   final tag = t.tagColumn;

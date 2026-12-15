@@ -423,14 +423,21 @@ class GoalsHomeSection extends StatelessWidget {
         if (goals.isEmpty)
           Card(
             child: ListTile(
-              leading: const Icon(Icons.savings_outlined),
-              title: Text(ledger.goals.isEmpty ? 'Saving for something?' : 'Every goal reached!'),
+              contentPadding: const EdgeInsets.fromLTRB(16, 6, 12, 6),
+              leading: CircleAvatar(
+                backgroundColor: Theme.of(context).colorScheme.tertiaryContainer,
+                child: Icon(Icons.savings_rounded, color: Theme.of(context).colorScheme.onTertiaryContainer),
+              ),
+              title: Text(
+                ledger.goals.isEmpty ? 'Saving for something?' : 'Every goal reached!',
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
               subtitle: Text(
                 ledger.goals.isEmpty
                     ? 'Set a goal and see what to put aside each month.'
                     : 'Add a new one when you\'re ready.',
               ),
-              trailing: const Icon(Icons.chevron_right),
+              trailing: const Icon(Icons.chevron_right_rounded),
               onTap: () => ledger.goals.isEmpty ? editGoal(context) : context.push('/goals'),
             ),
           )

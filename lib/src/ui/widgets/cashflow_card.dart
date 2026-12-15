@@ -41,7 +41,8 @@ class CashFlowCard extends ConsumerWidget {
         if (!DateTime(r.date.year, r.date.month, r.date.day).isBefore(f.start)) r,
     ];
     final short = f.free < 0;
-    final perDay = f.daysLeft <= 0 ? f.free : f.free / f.daysLeft;
+    final safe = safeToday(f);
+    final over = safe.left < 0;
     const emiColor = Color(0xFFE8890C);
     const green = Color(0xFF22A06B);
     final total = f.salary + f.received <= 0 ? 1.0 : f.salary + f.received;
@@ -141,14 +142,63 @@ class CashFlowCard extends ConsumerWidget {
                     ),
                   ),
                 ),
-                Text(
-                  short
-                      ? 'EMIs and spending are more than what came in. Cut back or move money in.'
-                      : f.daysLeft > 0
-                      ? 'About ${money(perDay.floorToDouble())} a day for ${f.daysLeft} days'
-                      : 'Payday is today',
-                  style: TextStyle(color: short ? c.error : c.onSurfaceVariant, fontSize: 12),
-                ),
+                if (short)
+                  Text(
+                    'EMIs and spending are more than what came in. Cut back or move money in.',
+                    style: TextStyle(color: c.error, fontSize: 12),
+                  )
+                else
+                  Container(
+                    margin: const EdgeInsets.only(top: 10),
+                    padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+                    decoration: BoxDecoration(
+                      color: (over ? c.error : green).withValues(alpha: .08),
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Icon(Icons.today_rounded, size: 16, color: over ? c.error : green),
+                            const SizedBox(width: 6),
+                            Text(
+                              'Safe to spend today',
+                              style: TextStyle(color: c.onSurfaceVariant, fontSize: 12, fontWeight: FontWeight.w600),
+                            ),
+                            const Spacer(),
+                            Text(
+                              over
+                                  ? '${money((-safe.left).roundToDouble())} over'
+                                  : '${money(safe.left.floorToDouble())} left',
+                              style: TextStyle(
+                                fontWeight: FontWeight.w800,
+                                fontSize: 16,
+                                color: over ? c.error : green,
+                                fontFeatures: tabular,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(99),
+                          child: LinearProgressIndicator(
+                            value: safe.daily <= 0 ? 1 : (safe.spent / safe.daily).clamp(0.0, 1.0),
+                            minHeight: 6,
+                            color: over ? c.error : green,
+                            backgroundColor: (over ? c.error : green).withValues(alpha: .15),
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          '${money(safe.spent.roundToDouble())} spent of ${money(safe.daily.floorToDouble())} · '
+                          '${f.daysLeft <= 1 ? 'payday tomorrow' : '${f.daysLeft} days to payday'}',
+                          style: TextStyle(color: c.onSurfaceVariant, fontSize: 12),
+                        ),
+                      ],
+                    ),
+                  ),
                 const SizedBox(height: 14),
                 ClipRRect(
                   borderRadius: BorderRadius.circular(99),

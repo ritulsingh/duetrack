@@ -11,6 +11,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../data/models.dart';
 import '../data/repository.dart';
 import '../data/store.dart';
+import '../sheets/cashflow.dart';
+import '../sheets/people_money.dart';
 import 'ledger_merge.dart';
 
 enum CloudStatus { unavailable, signedOut, syncing, synced, offline, error }
@@ -35,18 +37,21 @@ final cloudSyncProvider = NotifierProvider<CloudSync, CloudState>(CloudSync.new)
 class CloudSync extends Notifier<CloudState> {
   static const _linkedKey = 'duetrack.cloud.uid';
   StreamSubscription<User?>? _authSub;
-  StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _docSub;
+  StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _docSub, _cashSub;
   User? _user;
 
   @override
   CloudState build() {
     if (Firebase.apps.isEmpty) return const CloudState(CloudStatus.unavailable);
     LedgerNotifier.onLocalChange = _push;
+    CashflowStore.onLocalChange = _pushCash;
     _authSub = FirebaseAuth.instance.authStateChanges().listen(_onUser);
     ref.onDispose(() {
       _authSub?.cancel();
       _docSub?.cancel();
+      _cashSub?.cancel();
       LedgerNotifier.onLocalChange = null;
+      CashflowStore.onLocalChange = null;
     });
     return const CloudState(CloudStatus.signedOut);
   }
@@ -54,11 +59,16 @@ class CloudSync extends Notifier<CloudState> {
   DocumentReference<Map<String, dynamic>> _doc(String uid) =>
       FirebaseFirestore.instance.collection('users').doc(uid).collection('data').doc('ledger');
 
+  /// Salary and money received live in their own document.
+  DocumentReference<Map<String, dynamic>> _cashDoc(String uid) =>
+      FirebaseFirestore.instance.collection('users').doc(uid).collection('data').doc('cashflow');
+
   LedgerNotifier get _ledger => ref.read(ledgerProvider.notifier);
 
   Future<void> _onUser(User? user) async {
     await _docSub?.cancel();
-    _docSub = null;
+    await _cashSub?.cancel();
+    _docSub = _cashSub = null;
     _user = user;
     if (user == null) {
       state = const CloudState(CloudStatus.signedOut);
@@ -71,6 +81,7 @@ class CloudSync extends Notifier<CloudState> {
       debugPrint('Cloud link failed: $e');
       state = CloudState(CloudStatus.offline, email: user.email, error: '$e');
     }
+    _syncCash(user.uid);
     // Live updates: another phone saved something newer.
     _docSub = _doc(user.uid)
         .snapshots(includeMetadataChanges: true)
@@ -142,6 +153,50 @@ class CloudSync extends Notifier<CloudState> {
     _write(user.uid, ledger, stamp).catchError((Object e) {
       state = CloudState(CloudStatus.error, email: user.email, error: '$e');
     });
+  }
+
+  /// Links salary and money received: the newest copy wins, and an empty
+  /// phone takes what the account has.
+  Future<void> _syncCash(String uid) async {
+    try {
+      final local = await CashflowStore.read();
+      var localStamp = await CashflowStore.stamp();
+      final snap = await _cashDoc(uid).get();
+      final data = snap.data();
+      final cloudStamp = (data?['updatedAt'] as num?)?.toInt() ?? 0;
+      if (data != null && (cloudStamp > localStamp || (localStamp == 0 && !CashflowStore.hasData(local)))) {
+        await _applyCash(data, cloudStamp);
+      } else if (CashflowStore.hasData(local) && localStamp >= cloudStamp) {
+        if (localStamp == 0) localStamp = DateTime.now().millisecondsSinceEpoch;
+        await CashflowStore.write(local, localStamp);
+        await _writeCash(uid, local, localStamp);
+      }
+    } catch (e) {
+      debugPrint('Cash flow sync failed: $e');
+    }
+    _cashSub = _cashDoc(uid).snapshots().listen((snap) async {
+      final data = snap.data();
+      if (data == null || snap.metadata.hasPendingWrites) return;
+      final stamp = (data['updatedAt'] as num?)?.toInt() ?? 0;
+      if (stamp > await CashflowStore.stamp()) await _applyCash(data, stamp);
+    }, onError: (Object e) => debugPrint('Cash flow sync failed: $e'));
+  }
+
+  Future<void> _applyCash(Map<String, dynamic> data, int stamp) async {
+    await CashflowStore.write(Map<String, dynamic>.from(data['cashflow'] as Map? ?? const {}), stamp);
+    ref.invalidate(salaryProvider);
+    ref.invalidate(receivedProvider);
+    ref.invalidate(debtsProvider);
+    ref.invalidate(subsProvider);
+  }
+
+  Future<void> _writeCash(String uid, Map<String, dynamic> d, int stamp) =>
+      _cashDoc(uid).set({'cashflow': d, 'updatedAt': stamp, 'device': Platform.operatingSystem});
+
+  void _pushCash(Map<String, dynamic> d, int stamp) {
+    final user = _user;
+    if (user == null) return;
+    _writeCash(user.uid, d, stamp).catchError((Object e) => debugPrint('Cash flow sync failed: $e'));
   }
 
   /// Forgets which account this phone was linked to, so the next sign-in

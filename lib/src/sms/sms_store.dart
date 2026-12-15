@@ -123,6 +123,8 @@ String routeForSms(Map<Object?, Object?> m) {
       'smsId': t.id,
       'smsFrom': t.sender,
       'smsBody': t.body,
+      // "Save as Food" on the alert: save straight away.
+      if (m['save'] == true) 'auto': '1',
     },
   ).toString();
 }

@@ -48,7 +48,9 @@ List<PlannedReminder> planGymReminders(Ledger ledger, ReminderPrefs prefs, DateT
             : PlannedReminder(
                 at: at,
                 title: 'Gym time: ${next.name}',
-                body: '${next.focus} · ${next.exercises.length} exercises. Tap to start.',
+                body: d == 0 && streak >= 6
+                    ? '$streak days in a row 💪 Train if you feel fresh, or take a rest day: muscles grow while you rest.'
+                    : '${next.focus} · ${next.exercises.length} exercises. Tap to start.',
                 payload: '/gym',
               ),
       );

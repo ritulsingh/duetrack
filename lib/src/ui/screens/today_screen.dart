@@ -75,9 +75,9 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
     await ref.read(noSpendDaysProvider.notifier).markToday();
     HapticFeedback.lightImpact();
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text("Marked today as no spend. Your streak is safe.")),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text("Marked today as no spend. Your streak is safe.")));
   }
 
   @override
@@ -127,9 +127,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            streak == 0
-                                ? 'Start a streak today'
-                                : '$streak-day streak',
+                            streak == 0 ? 'Start a streak today' : '$streak-day streak',
                             style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18),
                           ),
                           const SizedBox(height: 2),
@@ -166,8 +164,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
                   ),
                 ),
               ),
-            if (sms.length > 5)
-              TextButton(onPressed: () => context.push('/sms'), child: Text('See all ${sms.length}')),
+            if (sms.length > 5) TextButton(onPressed: () => context.push('/sms'), child: Text('See all ${sms.length}')),
           ],
           if (usual.isNotEmpty) ...[
             const SectionHeader('Your usual · one tap adds it'),
@@ -241,7 +238,11 @@ class TodayHomeCard extends ConsumerWidget {
     final c = Theme.of(context).colorScheme;
     if (days.contains(dayKey(now)) || noSpend.contains(dayKey(now))) {
       // Done for today: a slim line that keeps the streak in sight.
-      final spent = todaysEntries(log.table, now).fold(0.0, (s, e) => s + e.amount);
+      // Everyday spending only: EMI payments are tracked under Loans.
+      final spent = todaysEntries(
+        log.table,
+        now,
+      ).where((e) => !isEmiCategory(e.category)).fold(0.0, (s, e) => s + e.amount);
       return Card(
         margin: const EdgeInsets.only(top: 12),
         child: InkWell(
@@ -254,10 +255,7 @@ class TodayHomeCard extends ConsumerWidget {
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    [
-                      '$streak-day streak',
-                      spent > 0 ? '${money(spent)} today' : 'No spend today',
-                    ].join(' · '),
+                    ['$streak-day streak', spent > 0 ? '${money(spent)} today' : 'No spend today'].join(' · '),
                     style: const TextStyle(fontWeight: FontWeight.w600),
                   ),
                 ),

@@ -115,7 +115,7 @@ class _ReminderSettingsState extends ConsumerState<ReminderSettings> with Widget
                   segments: const [
                     ButtonSegment(value: 0, label: Text('On the day')),
                     ButtonSegment(value: 1, label: Text('1 day before')),
-                    ButtonSegment(value: 3, label: Text('3 days')),
+                    ButtonSegment(value: 3, label: Text('3 days before')),
                   ],
                   selected: {prefs.daysBefore},
                   onSelectionChanged: (s) => _edit((p) => p.copyWith(daysBefore: s.first)),
@@ -139,7 +139,9 @@ class _ReminderSettingsState extends ConsumerState<ReminderSettings> with Widget
               secondary: const Icon(Icons.edit_note),
               title: const Text('Daily spending reminder'),
               subtitle: Text(
-                hasSheet ? 'Reply to it with what you spent, or tap Spent nothing. A second nudge comes 90 minutes later if you forget' : 'Starts once you connect or create a spending sheet',
+                hasSheet
+                    ? 'Reply to it with what you spent, or tap Spent nothing. A second nudge comes 90 minutes later if you forget'
+                    : 'Starts once you connect or create a spending sheet',
               ),
               value: prefs.daily,
               onChanged: (v) => _edit((p) => p.copyWith(daily: v)),
@@ -160,7 +162,7 @@ class _ReminderSettingsState extends ConsumerState<ReminderSettings> with Widget
             SwitchListTile(
               secondary: const Icon(Icons.wb_sunny_outlined),
               title: const Text('Morning briefing'),
-              subtitle: const Text("What's due today and your workout"),
+              subtitle: const Text("What's due, what's safe to spend, and your workout"),
               value: prefs.briefing,
               onChanged: (v) => _edit((p) => p.copyWith(briefing: v)),
             ),

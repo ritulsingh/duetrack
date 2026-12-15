@@ -225,7 +225,10 @@ List<BriefLine> morningBriefing(
   // Money.
   if (spends != null) {
     final y = today.subtract(const Duration(days: 1));
-    final yesterday = spends.where((s) => _day(s.date) == y).fold(0.0, (t, s) => t + s.amount);
+    // Everyday spending only: an EMI paid yesterday would swamp the number.
+    final yesterday = spends
+        .where((s) => _day(s.date) == y && !isEmiCategory(s.category))
+        .fold(0.0, (t, s) => t + s.amount);
     final month = spends
         .where((s) => s.date.year == today.year && s.date.month == today.month)
         .fold(0.0, (t, s) => t + s.amount);
@@ -248,7 +251,12 @@ List<BriefLine> morningBriefing(
 }
 
 /// The morning notification for the next 7 days, at [ReminderPrefs.briefingMinutes].
-List<PlannedReminder> planBriefings(Ledger ledger, ReminderPrefs prefs, DateTime now) {
+List<PlannedReminder> planBriefings(
+  Ledger ledger,
+  ReminderPrefs prefs,
+  DateTime now, {
+  String? Function(DateTime day)? money,
+}) {
   if (!prefs.briefing) return const [];
   final today = _day(now);
   final next = ledger.workouts.isEmpty ? null : ledger.nextDay();
@@ -260,6 +268,7 @@ List<PlannedReminder> planBriefings(Ledger ledger, ReminderPrefs prefs, DateTime
     final due = ledger.openDues.where((d) => _day(d.dueDate) == day).toList();
     final soon = ledger.openDues.where((d) => _day(d.dueDate) == day.add(const Duration(days: 1))).toList();
     final parts = <String>[
+      ?money?.call(day),
       if (due.isNotEmpty)
         'Due today: ${due.map((d) => '${_dueName(ledger, d)} ${_money(ledger.remainingFor(d))}').join(', ')}.',
       if (due.isEmpty && soon.isNotEmpty)

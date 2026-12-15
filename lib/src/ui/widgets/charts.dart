@@ -13,7 +13,7 @@ import 'sheet_style.dart';
 /// Short amounts for tight spaces: ₹5.2L, ₹38k.
 String compactMoney(double v) {
   if (v >= 10000000) return '₹${(v / 10000000).toStringAsFixed(1)}Cr';
-  if (v >= 100000) return '₹${(v / 100000).toStringAsFixed(v >= 1000000 ? 0 : 1)}L';
+  if (v >= 100000) return '₹${(v / 100000).toStringAsFixed(v >= 9995000 ? 0 : 1)}L';
   if (v >= 1000) return '₹${(v / 1000).toStringAsFixed(v >= 10000 ? 0 : 1)}k';
   return '₹${v.round()}';
 }
@@ -270,7 +270,7 @@ class OwedDonut extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              for (final (a, v) in parts.take(6))
+              for (final (a, v) in parts.length <= 7 ? parts : parts.take(6))
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 3),
                   child: Row(
@@ -294,6 +294,15 @@ class OwedDonut extends StatelessWidget {
                         style: TextStyle(color: c.onSurfaceVariant, fontSize: 12, fontFeatures: tabular),
                       ),
                     ],
+                  ),
+                ),
+              if (parts.length > 7)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 3),
+                  child: Text(
+                    '+${parts.length - 6} more · '
+                    '${(parts.skip(6).fold(0.0, (t, p) => t + p.$2) / total * 100).round()}%',
+                    style: TextStyle(color: c.onSurfaceVariant, fontSize: 12),
                   ),
                 ),
             ],
@@ -356,7 +365,7 @@ class PayoffTimeline extends StatelessWidget {
                 child: Row(
                   children: [
                     SizedBox(
-                      width: 92,
+                      width: 104,
                       child: Text(
                         a.name,
                         maxLines: 1,
@@ -364,6 +373,7 @@ class PayoffTimeline extends StatelessWidget {
                         style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
                       ),
                     ),
+                    const SizedBox(width: 8),
                     Expanded(
                       child: LayoutBuilder(
                         builder: (_, box) {

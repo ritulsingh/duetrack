@@ -7,6 +7,7 @@ import 'package:quick_actions/quick_actions.dart';
 
 import 'firebase_options.dart';
 import 'src/cloud/cloud_sync.dart';
+import 'src/daily/device_sync.dart';
 import 'src/notifications/notification_service.dart';
 import 'src/sheets/daily_log.dart';
 import 'src/sms/sms_store.dart';
@@ -36,6 +37,8 @@ Future<void> main() async {
   notifications.onNoSpend = () => container.read(noSpendDaysProvider.notifier).reload();
   // Tapping "₹450 paid, tap to add it" (Android bank SMS alert).
   listenForSmsTaps(openRoute);
+  // The + on the home-screen widget.
+  listenForWidgetTaps(openRoute);
   runApp(UncontrolledProviderScope(container: container, child: const DueTrackApp()));
   // Long-press the app icon → "Add expense".
   try {
@@ -59,6 +62,8 @@ class DueTrackApp extends ConsumerWidget {
     ref.watch(reminderSyncProvider);
     // Keeps loans in step with the cloud while signed in.
     ref.watch(cloudSyncProvider);
+    // Feeds the bank SMS alert and the home-screen widget.
+    ref.watch(deviceSyncProvider);
     return MaterialApp.router(
       title: 'DueTrack',
       debugShowCheckedModeBanner: false,

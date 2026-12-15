@@ -12,6 +12,7 @@ import '../../gym/gym_game.dart';
 import '../../gym/gym_plan.dart';
 import '../widgets/profile_button.dart';
 import '../widgets/common.dart';
+import '../widgets/intake_card.dart';
 import 'gym_progress_screen.dart';
 import '../widgets/motion.dart';
 import '../widgets/tip.dart';
@@ -230,7 +231,7 @@ class GymHomeSection extends ConsumerWidget {
                               style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
                             ),
                             Text(
-                              '${next.focus} · ${next.exercises.length} exercises',
+                              '${next.focus} · ${next.exercises.length}\u00A0exercises',
                               style: TextStyle(fontSize: 13, color: c.onSurfaceVariant),
                             ),
                           ],
@@ -314,6 +315,9 @@ class GymScreen extends ConsumerWidget {
                   ),
                 ),
               ),
+              const SizedBox(height: 12),
+              const IntakeCard(),
+              const SizedBox(height: 12),
               Card(
                 child: Padding(
                   padding: const EdgeInsets.all(16),
@@ -340,11 +344,12 @@ class GymScreen extends ConsumerWidget {
               const SizedBox(height: 10),
               for (final (i, d) in gymPlan.indexed)
                 Card(
+                  margin: const EdgeInsets.only(bottom: 8),
                   color: d.id == (open?.day ?? next.id) ? c.primaryContainer : null,
                   child: ListTile(
                     leading: CircleAvatar(child: Text('${i + 1}')),
                     title: Text(d.name, style: const TextStyle(fontWeight: FontWeight.w600)),
-                    subtitle: Text('${d.focus} · ${d.exercises.length} exercises'),
+                    subtitle: Text('${d.focus} · ${d.exercises.length}\u00A0exercises'),
                     trailing: d.id == open?.day
                         ? const Text('Continue')
                         : (d.id == next.id && open == null ? const Text('Next') : const Icon(Icons.chevron_right)),

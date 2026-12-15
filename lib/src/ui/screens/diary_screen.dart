@@ -139,11 +139,7 @@ class BriefingCard extends ConsumerWidget {
                         : lines.isEmpty
                         ? 'All clear'
                         : 'All good this $part',
-                    style: TextStyle(
-                      color: urgent > 0 ? c.error : green,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                    ),
+                    style: TextStyle(color: urgent > 0 ? c.error : green, fontSize: 12, fontWeight: FontWeight.w700),
                   ),
                 ),
               ],
@@ -155,6 +151,10 @@ class BriefingCard extends ConsumerWidget {
               children: [
                 Expanded(
                   child: OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size.fromHeight(52),
+                      textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+                    ),
                     onPressed: () => context.push('/days'),
                     icon: const Icon(Icons.auto_stories_outlined, size: 18),
                     label: const Text('Your days'),
@@ -206,6 +206,11 @@ class _TimelineScreenState extends ConsumerState<TimelineScreen> {
       appBar: AppBar(
         title: const Text('Your days'),
         actions: [
+          IconButton(
+            tooltip: 'Your week',
+            icon: const Icon(Icons.insights_rounded),
+            onPressed: () => context.push('/week'),
+          ),
           IconButton(
             tooltip: 'Year wrapped',
             icon: const Icon(Icons.card_giftcard_rounded),
@@ -364,10 +369,7 @@ class _WrappedPopupState extends State<WrappedPopup> {
       builder: (c) => AlertDialog(
         icon: const Center(child: Text('🎁', style: TextStyle(fontSize: 44))),
         title: Text('Your ${now.year} wrapped is ready', textAlign: TextAlign.center),
-        content: const Text(
-          'Your year in loans paid, money spent and workouts done.',
-          textAlign: TextAlign.center,
-        ),
+        content: const Text('Your year in loans paid, money spent and workouts done.', textAlign: TextAlign.center),
         actions: [
           Row(
             children: [

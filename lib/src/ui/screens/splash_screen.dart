@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../daily/device_sync.dart';
 import '../../notifications/notification_service.dart';
 import '../../sms/sms_store.dart';
 import '../../sheets/google_auth.dart';
@@ -112,7 +113,8 @@ class _SplashScreenState extends ConsumerState<SplashScreen> with SingleTickerPr
     }
     context.go('/');
     // Opened by tapping a reminder: show that payment on top of Home.
-    final launch = NotificationService.instance.launchRoute ?? await takeLaunchSmsRoute();
+    final launch =
+        NotificationService.instance.launchRoute ?? await takeLaunchSmsRoute() ?? await takeWidgetLaunchRoute();
     if (launch != null) {
       NotificationService.instance.launchRoute = null;
       WidgetsBinding.instance.addPostFrameCallback((_) => openRoute(launch));

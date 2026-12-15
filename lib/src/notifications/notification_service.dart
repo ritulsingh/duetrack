@@ -10,6 +10,7 @@ import 'package:intl/intl.dart';
 import 'package:timezone/data/latest_all.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
+import '../daily/daily.dart';
 import '../data/store.dart';
 import '../diary/diary.dart';
 import '../gym/gym_reminders.dart';
@@ -206,6 +207,8 @@ class NotificationService {
     List<PlannedReminder> gym = const [],
     List<PlannedReminder> briefings = const [],
     DateTime? wrappedAt,
+    PlannedReminder? summary,
+    List<PlannedReminder> extra = const [],
   }) async {
     await init();
     if (!_ready) return 0;
@@ -316,7 +319,31 @@ class NotificationService {
         payload: '/wrapped?year=${wrappedAt.year}',
       );
     }
-    return dues.length + daily + gym.length + briefings.length;
+    if (summary != null) {
+      await _plugin.zonedSchedule(
+        id: 22,
+        scheduledDate: tz.TZDateTime.from(summary.at, tz.local),
+        notificationDetails: const NotificationDetails(android: _dailyChannel, iOS: _ios),
+        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        title: summary.title,
+        body: summary.body,
+        payload: summary.payload,
+      );
+    }
+    // Subscriptions, the Sunday review and the like: ids 60–89.
+    var extraId = 60;
+    for (final r in extra.take(30)) {
+      await _plugin.zonedSchedule(
+        id: extraId++,
+        scheduledDate: tz.TZDateTime.from(r.at, tz.local),
+        notificationDetails: const NotificationDetails(android: _dueChannel, iOS: _ios),
+        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        title: r.title,
+        body: r.body,
+        payload: r.payload,
+      );
+    }
+    return dues.length + daily + gym.length + briefings.length + (summary == null ? 0 : 1) + extra.length.clamp(0, 30);
   }
 
   /// Shows a notification right away (only if notifications are allowed).
@@ -363,8 +390,11 @@ final reminderSyncProvider = FutureProvider<int>((ref) async {
   final days = log == null ? <String>{} : loggedDays(log.table);
   if (logged != null) days.add(dayKey(logged));
   final today = dayKey(n);
+  final flow = ref.watch(cashFlowProvider);
+  final extra = ref.watch(extraRemindersProvider);
   final svc = NotificationService.instance;
   if (!await svc.enabled()) return 0;
+  final loggedToday = days.contains(today) || noSpend.contains(today);
   final plan = planDueReminders(ledger, prefs, DateTime.now());
   final sheet = sheets.firstOrNull;
   return svc.schedule(
@@ -372,11 +402,14 @@ final reminderSyncProvider = FutureProvider<int>((ref) async {
     dailyMinutes: prefs.daily && sheets.isNotEmpty ? prefs.dailyMinutes : null,
     dailyRoute: sheet == null ? '/sheets' : '/today',
     dailySheet: sheet?.title,
-    loggedToday: days.contains(today) || noSpend.contains(today),
+    loggedToday: loggedToday,
     streak: logStreak(days, noSpend, n),
     monthlyReport: prefs.monthly,
-    gym: planGymReminders(ledger, prefs, n),
-    briefings: planBriefings(ledger, prefs, n),
+    // The Sunday review covers the gym week too, so skip the gym-only one.
+    gym: planGymReminders(ledger, prefs, n).where((r) => r.payload != '/gym/week').toList(),
+    briefings: planBriefings(ledger, prefs, n, money: (day) => safeLine(flow, day, n)),
+    summary: prefs.daily && loggedToday ? nightSummary(flow, n, prefs.dailyMinutes) : null,
+    extra: extra,
     // 31 December, 10 AM: the year in review.
     wrappedAt: prefs.monthly && DateTime(n.year, 12, 31, 10).isAfter(n) ? DateTime(n.year, 12, 31, 10) : null,
   );

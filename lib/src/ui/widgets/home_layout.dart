@@ -12,6 +12,8 @@ const homeSectionNames = {
   'spending': ('Spending', "This month's spending and limit", Icons.receipt_long_rounded),
   'loans': ('Loan cards', 'Your loans as a card stack', Icons.style_rounded),
   'goals': ('Savings goals', "What you're saving for", Icons.savings_rounded),
+  'people': ('Lent & owed', 'Money with friends and family', Icons.handshake_rounded),
+  'subs': ('Subscriptions', 'What renews and when', Icons.autorenew_rounded),
   'gym': ('Gym', "Today's workout and your week", Icons.fitness_center_rounded),
 };
 
@@ -36,6 +38,10 @@ class HomeLayout extends Notifier<List<HomeSection>> {
         // The briefing belongs at the top; anything else new goes last.
         if (id == 'briefing') {
           saved.insert(0, (id: id, on: true));
+        } else if (id == 'people' || id == 'subs') {
+          // Next to savings goals: the other money that isn't loans.
+          final at = saved.indexWhere((s) => s.id == (id == 'people' ? 'goals' : 'people'));
+          saved.insert(at < 0 ? saved.length : at + 1, (id: id, on: true));
         } else if (id == 'cashflow') {
           // Right under the month's loan summary.
           final at = saved.indexWhere((s) => s.id == 'summary');

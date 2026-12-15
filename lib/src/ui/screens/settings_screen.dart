@@ -47,8 +47,6 @@ class SettingsScreen extends ConsumerWidget {
                   },
                 ),
               ),
-              const SizedBox(height: 8),
-              const Card(child: _EmiLogSwitch()),
               const SectionHeader('Reminders'),
               const ReminderSettings(),
               const SectionHeader('Money'),
@@ -75,6 +73,8 @@ class SettingsScreen extends ConsumerWidget {
                 ),
               ),
               const SectionHeader('Your data'),
+              const Card(child: _EmiLogSwitch()),
+              const SizedBox(height: 8),
               if (smsSupported) ...[
                 Card(
                   child: SwitchListTile(

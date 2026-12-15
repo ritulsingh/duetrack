@@ -13,17 +13,22 @@ class ProfileButton extends ConsumerWidget {
     final photo = ref.watch(googleAuthProvider).profile?.photoUrl;
     final c = Theme.of(context).colorScheme;
     return Padding(
-      padding: const EdgeInsets.only(left: 4, right: 12),
+      padding: const EdgeInsets.only(right: 6),
       child: Semantics(
         button: true,
         label: 'Profile and settings',
         child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
           onTap: () => context.push('/settings'),
-          child: CircleAvatar(
-            radius: 18,
-            backgroundColor: c.primary.withValues(alpha: .12),
-            backgroundImage: photo == null ? null : NetworkImage(photo),
-            child: photo == null ? Icon(Icons.person_rounded, color: c.primary, size: 22) : null,
+          child: Padding(
+            // A 48 pt tap area around the 36 pt photo.
+            padding: const EdgeInsets.all(6),
+            child: CircleAvatar(
+              radius: 18,
+              backgroundColor: c.primary.withValues(alpha: .12),
+              backgroundImage: photo == null ? null : NetworkImage(photo),
+              child: photo == null ? Icon(Icons.person_rounded, color: c.primary, size: 22) : null,
+            ),
           ),
         ),
       ),
